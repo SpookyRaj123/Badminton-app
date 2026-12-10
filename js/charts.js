@@ -171,7 +171,7 @@ export function heatColor(t) {
  *   xLabels: string[]           category labels along x (e.g. weeks)
  *   series: [{ name, color, values: (number|null)[], notes?: string[] }]
  *   yMin, yMax, yTicks: number[], yFormat: (v)=>string, zero?: boolean (draw a 0 baseline)
- *   ref?: { value, label }      a hairline reference value
+ *   ref?: { value }             a hairline reference value (explain it in the card text)
  */
 export function mountLine(el, spec) {
   const W = 340;
@@ -188,7 +188,7 @@ export function mountLine(el, spec) {
   const grid = (spec.yTicks || [])
     .map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${py(v)}" y2="${py(v)}"/><text class="tick" x="${L - 6}" y="${py(v)}" text-anchor="end" dominant-baseline="central">${esc(fmt(v))}</text>`)
     .join('');
-  const step = Math.max(1, Math.ceil(n / 6));
+  const step = Math.max(1, Math.ceil(n / 5));
   const xt = spec.xLabels
     .map((lab, i) => ((i % step === 0 && (n - 1 - i >= step * 0.6 || i === n - 1)) || i === n - 1 ? `<text class="tick" x="${px(i)}" y="${H - 6}" text-anchor="${n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle'}">${esc(lab)}</text>` : ''))
     .join('');
@@ -214,7 +214,7 @@ export function mountLine(el, spec) {
     .join('');
   const ref = spec.ref
     ? `<line x1="${L}" x2="${W - R}" y1="${py(spec.ref.value)}" y2="${py(spec.ref.value)}" stroke="var(--axis)" stroke-width="1"/>
-       <text class="tick" x="${W - R}" y="${py(spec.ref.value) - 6}" text-anchor="end">${esc(spec.ref.label)}</text>`
+`
     : '';
   const zero = spec.zero ? `<line class="axis" x1="${L}" x2="${W - R}" y1="${py(0)}" y2="${py(0)}"/>` : '';
 

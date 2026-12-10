@@ -1,0 +1,79 @@
+# 🏸 Shuttle Stats
+
+A badminton training and stats app. Log matches rally by rally, see where you win and lose points, and get a ranked list of what to work on, with drills.
+
+Plain HTML, CSS and JavaScript (ES modules). There's no build step and no backend. All data stays on your device in IndexedDB, and the app works offline as an installable PWA.
+
+## Features
+
+- **Quick logger.** Each rally takes three taps: the **zone** on your half of the court, the **final shot**, then the **outcome**. The forehand/backhand and rally-length toggles keep their last value. Scoring follows badminton rules: 21 points, win by 2, capped at 30, best of 3. The app tracks the server and service court (right on even, left on odd), and flags game point, match point and the interval at 11. There's an undo button. In doubles, a lost-point error takes one extra tap to say who made it (you or your partner).
+- **Match summary.** Shows the result, a momentum chart for each game, a zone heatmap, unforced errors by shot, and the shot+zone pair that cost you the most points ("biggest leak").
+- **Dashboard.** You can filter by mode (singles/doubles) and date range. It shows:
+  - points won on serve vs receive
+  - unforced errors by shot
+  - a court heatmap of points lost by zone
+  - win rate by rally length
+  - clutch stats (either score 18+, and after losing 3+ points in a row)
+  - attacking vs defensive shot mix
+- **Work on this.** Every shot type, zone, rally length, serve/receive and clutch category is scored. Your top 3 weaknesses come with the numbers behind them and 2–3 singles drills from the built-in library. Singles and doubles are ranked separately.
+- **Progress.** A weekly line chart for each of your current top weaknesses, plus points won per week.
+- **Data.** Export and import everything as JSON, export rallies as CSV, switch between dark and light themes, and add or remove demo data.
+
+## How the numbers work
+
+- **Final shot** is the last shot of the rally. For a winner it's the shot that won the point; for an error it's the shot that went out or into the net.
+- **Zone** is where you were on your half when the rally ended. It's seen from your side, facing the net.
+- **Weakness score.** For each category, points lost per rally, with your unforced errors counted as 1.5 points. Small samples are pulled toward your overall average by 20 rallies' worth, so one bad day doesn't dominate. A category needs **at least 15 rallies** to be ranked. Partner errors in doubles are left out, because they aren't your weakness.
+- **Drill choice.** If most of the points in a shot category are your own errors, you get technique drills. If most are the opponent's winners, you get drills on how to respond.
+- **Attacking shots** are smash, drop, net kill, drive and push. **Defensive shots** are clear, lift, net shot and block. Serves are counted separately.
+
+## Run locally
+
+Any static file server works. ES modules and the service worker won't run from `file://`.
+
+```sh
+python3 -m http.server 8080
+# open http://localhost:8080
+```
+
+## Deploy to GitHub Pages
+
+1. Push this repository to GitHub.
+2. Go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, select your branch and the `/ (root)` folder, then save.
+3. After a minute the app is live at `https://<user>.github.io/<repo>/`.
+
+Every path is relative, so the app works under the `/<repo>/` sub-path. `.nojekyll` stops GitHub from processing the files.
+
+**Install on your phone.** Open the Pages URL. On Android/Chrome, use **Add to Home screen / Install app**. On iPhone/Safari, use **Share → Add to Home Screen**.
+
+**After changing any file**, bump `VERSION` in `sw.js` so installed copies pick up the update. If you add a file, also add it to the `ASSETS` list (a test checks this).
+
+## Tests
+
+```sh
+npm test   # node --test: scoring rules, stats, weakness ranking, drills, import/export, PWA file list
+```
+
+Requires Node 18+. There are no dependencies to install.
+
+## Project layout
+
+```
+index.html              app shell + bottom tab bar
+manifest.webmanifest    PWA manifest
+sw.js                   offline cache (app shell)
+css/styles.css          mobile-first styles, dark + light themes
+js/app.js               hash router
+js/db.js                IndexedDB (matches, rallies) + small prefs
+js/scoring.js           badminton scoring rules (pure)
+js/stats.js             dashboard statistics (pure)
+js/weakness.js          weakness scoring + weekly trends (pure)
+js/drills.js            drill library + category → drill plan
+js/charts.js            SVG bars, segmented bar, line chart, tooltips
+js/court.js             SVG half-court (logger + heatmap)
+js/widgets.js           stat cards shared by dashboard and summary
+js/io.js                JSON / CSV export, validated import
+js/demo.js              demo data generator
+js/views/*.js           one module per screen
+tests/*.test.js         unit tests
+```

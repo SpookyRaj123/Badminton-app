@@ -88,6 +88,8 @@ export function weekly(prepared, catKey, { minN = 3 } = {}) {
   return weeks.map((w) => {
     const on = rs.filter((r) => weekStart(r.date) === w && cat.test(r));
     const weighted = on.reduce((s, r) => s + lossWeight(r), 0);
-    return { week: w, n: on.length, rate: on.length >= minN ? weighted / on.length : null, lost: on.filter((r) => !won(r)).length };
+    const lost = on.filter((r) => !won(r)).length;
+    const ok = on.length >= minN;
+    return { week: w, n: on.length, lost, rate: ok ? weighted / on.length : null, lossRate: ok ? lost / on.length : null };
   });
 }
