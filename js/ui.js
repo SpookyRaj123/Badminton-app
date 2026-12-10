@@ -60,6 +60,9 @@ export function haptic(ms = 12) {
   if (navigator.vibrate) navigator.vibrate(ms);
 }
 
+/** Top-left "back to home" button used on screens without the Home tab in view. */
+export const backHome = () => `<a class="back-btn" href="#/" aria-label="Back to home">← Home</a>`;
+
 export function emptyState(title, body, cta) {
   return `<div class="empty card"><h3>${esc(title)}</h3><p class="muted">${esc(body)}</p>${
     cta ? `<a class="btn primary" href="${cta.href}">${esc(cta.label)}</a>` : ''

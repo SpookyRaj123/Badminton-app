@@ -3,7 +3,7 @@ import { getMatch, getRallies, addRally, deleteRally, putMatch, uid, getPref, se
 import { computeMatchState, finalGames, matchResult } from '../scoring.js';
 import { SHOTS, OUTCOMES, LENGTHS, SIDES, shotLabel, zoneLabel } from '../constants.js';
 import { courtSVG } from '../court.js';
-import { $, $$, esc, toast, haptic } from '../ui.js';
+import { $, $$, esc, toast, haptic, backHome } from '../ui.js';
 import { mountPlayer, pickVideoFile, fileMeta, sameFile, fmtTime, playerKey, ignoreKey } from '../video.js';
 
 // Keyboard shortcuts (laptop logging from video). Zones follow the court grid.
@@ -39,6 +39,7 @@ export async function render(root, matchId) {
     <div class="logger-layout">
     <section id="video-pane" hidden></section>
     <div class="logger">
+      <div class="status-line">${backHome()}<span id="st-left"></span><span id="st-right"></span></div>
       <div class="scorebar" aria-live="polite">
         <div class="who" style="grid-column:1/3">${esc(meName)}</div>
         <div></div>
@@ -49,7 +50,6 @@ export async function render(root, matchId) {
         <div id="opp-box"><div class="pts" id="s-opp">0</div></div>
         <div class="games"><span class="muted">Games</span><br><b id="g-opp">0</b></div>
       </div>
-      <div class="status-line"><span id="st-left"></span><span id="st-right"></span></div>
 
       <div class="court-wrap">
         <div class="grow" id="court-slot"></div>
@@ -80,7 +80,6 @@ export async function render(root, matchId) {
         <button class="btn" id="undo" type="button">↶ Undo</button>
         <button class="btn" id="end" type="button">End match</button>
         <button class="btn" id="vid-toggle" type="button">🎬 Video</button>
-        <a class="btn" href="#/">Exit</a>
       </div>
     </div>
     </div>`;

@@ -6,7 +6,7 @@ import { mountLine } from '../charts.js';
 import { shotLabel, zoneLabel, ZONES, SHOTS, OUTCOMES } from '../constants.js';
 import { clipsFor, mountPlayer, pickVideoFile, sameFile, fmtTime, playerKey, ignoreKey } from '../video.js';
 import { myError, myUnforced } from '../stats.js';
-import { $, esc, fmtDate, opponentText, resultBadge, toast } from '../ui.js';
+import { $, esc, fmtDate, opponentText, resultBadge, toast, backHome } from '../ui.js';
 
 export async function render(root, matchId) {
   const match = await getMatch(matchId);
@@ -39,7 +39,7 @@ export async function render(root, matchId) {
   const clips = clipsFor(rs);
 
   root.innerHTML = `
-    <a href="#/" class="muted small">← Home</a>
+    ${backHome()}
     <div class="row spread" style="align-items:flex-start"><h1>${esc(opponentText(match))}</h1>${resultBadge(match)}</div>
     <p class="muted">${esc(fmtDate(match.date))} · ${match.mode === 'doubles' ? 'Doubles' : 'Singles'}${match.endedEarly ? ' · ended early' : ''}</p>
     <section class="card">

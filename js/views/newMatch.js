@@ -1,5 +1,5 @@
 import { getMatches, putMatch, uid, getPref, setPref } from '../db.js';
-import { $, $$, esc, todayISO } from '../ui.js';
+import { $, $$, esc, todayISO, backHome } from '../ui.js';
 
 export async function render(root) {
   const matches = await getMatches();
@@ -7,6 +7,7 @@ export async function render(root) {
   let mode = getPref('lastMode', 'singles');
 
   root.innerHTML = `
+    ${backHome()}
     <h1>New match</h1>
     <form id="nm" class="card" autocomplete="off">
       <div class="field"><span>Mode</span>
