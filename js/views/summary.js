@@ -3,7 +3,9 @@ import { getMatch, getRallies, putMatch, deleteMatch } from '../db.js';
 import { overview, serveReceive, unforcedByShot, zoneLosses, byLength, clutch, shotMix, momentum, longestRuns, won } from '../stats.js';
 import { tiles, serveReceiveCard, unforcedCard, heatmapCard, lengthCard, clutchCard, shotMixCard } from '../widgets.js';
 import { mountLine } from '../charts.js';
-import { shotLabel, zoneLabel } from '../constants.js';
+import { shotLabel, zoneLabel, ZONES, SHOTS, OUTCOMES } from '../constants.js';
+import { clipsFor, mountPlayer, pickVideoFile, sameFile, fmtTime, playerKey, ignoreKey } from '../video.js';
+import { myError, myUnforced } from '../stats.js';
 import { $, esc, fmtDate, opponentText, resultBadge, toast } from '../ui.js';
 
 export async function render(root, matchId) {
@@ -34,6 +36,7 @@ export async function render(root, matchId) {
     leaks.set(k, (leaks.get(k) || 0) + (r.endType === 'unforced' ? 1.5 : 1));
   }
   const topLeak = [...leaks.entries()].sort((a, b) => b[1] - a[1])[0];
+  const clips = clipsFor(rs);
 
   root.innerHTML = `
     <a href="#/" class="muted small">← Home</a>
@@ -47,6 +50,11 @@ export async function render(root, matchId) {
       }</p>
     </section>
     ${rs.length ? tiles(ov, { showMatches: false }) : '<p class="muted">No rallies logged for this match.</p>'}
+    ${
+      clips.length
+        ? `<section class="card" id="clips-card"><h3>Rally clips</h3><p class="muted small">${clips.length} of ${rs.length} rallies have video timestamps. Tap a zone on the heatmap below to see its rallies.</p><div id="clips"></div></section>`
+        : ''
+    }
     ${mom.length ? `<section class="card"><h3>Momentum</h3><p class="muted small">Your lead (+) or deficit (−) through each game.</p><div id="mom"></div></section>` : ''}
     ${
       rs.length
@@ -82,6 +90,16 @@ export async function render(root, matchId) {
     }
   }
 
+  const cleanupClips = clips.length ? mountClips($('#clips', root), match, clips) : null;
+  if (cleanupClips) {
+    root.querySelector('.heat')?.addEventListener('click', (e) => {
+      const cell = e.target.closest('[data-zone-cell]');
+      if (!cell) return;
+      cleanupClips.filterZone(cell.dataset.zoneCell);
+      $('#clips-card', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   $('#save-notes', root).addEventListener('click', async () => {
     match.notes = $('#notes', root).value.trim();
     await putMatch(match);
@@ -92,4 +110,115 @@ export async function render(root, matchId) {
     await deleteMatch(match.id);
     location.hash = '#/';
   });
+  return () => cleanupClips?.destroy();
+}
+
+const OUT_FILTERS = [
+  ['all', 'All rallies', () => true],
+  ['won', 'Points won', (r) => r.pointWinner === 'me'],
+  ['lost', 'Points lost', (r) => r.pointWinner !== 'me'],
+  ['my-errors', 'My errors', myError],
+  ['my-unforced', 'My unforced errors', myUnforced],
+  ['opp-winners', "Opponent's winners", (r) => r.pointWinner !== 'me' && r.endType === 'winner'],
+];
+
+/** Clip browser: load the match video, filter rallies, play one or all. */
+function mountClips(el, match, clips) {
+  const f = { out: 'all', zone: 'all', shot: 'all' };
+  let player = null;
+  let queue = [];
+  let current = null;
+
+  el.innerHTML = `
+    <div class="clip-player"></div>
+    <button class="btn primary block" type="button" data-load>Load video${match.video ? ` (${esc(match.video.name)})` : ''}</button>
+    <div class="clip-filters">
+      <select aria-label="Outcome" data-f="out">${OUT_FILTERS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
+      <select aria-label="Zone" data-f="zone"><option value="all">All zones</option>${ZONES.map((z) => `<option value="${z.key}">${esc(z.label)}</option>`).join('')}</select>
+      <select aria-label="Shot" data-f="shot"><option value="all">All shots</option>${SHOTS.map((x) => `<option value="${x.key}">${esc(x.label)}</option>`).join('')}</select>
+    </div>
+    <button class="btn block" type="button" data-all>▶ Play all</button>
+    <ol class="clip-list"></ol>`;
+  const list = el.querySelector('.clip-list');
+
+  const visible = () => {
+    const test = OUT_FILTERS.find((o) => o[0] === f.out)[2];
+    return clips.filter((c) => test(c.rally) && (f.zone === 'all' || c.rally.zone === f.zone) && (f.shot === 'all' || c.rally.finalShot === f.shot));
+  };
+  const outcomeLabel = (r) => (OUTCOMES.find((o) => o.pointWinner === r.pointWinner && o.endType === r.endType) || {}).label || '';
+
+  function draw() {
+    const v = visible();
+    el.querySelector('[data-all]').textContent = `▶ Play all (${v.length})`;
+    el.querySelector('[data-all]').disabled = !v.length;
+    list.innerHTML = v.length
+      ? v
+          .map(
+            (c) => `<li><button type="button" data-clip="${c.rally.id}" aria-current="${current === c.rally.id}">
+          <span class="badge ${c.rally.pointWinner === 'me' ? 'win' : 'loss'}">${c.rally.pointWinner === 'me' ? '✓ W' : '✕ L'}</span>
+          <span class="grow"><b>${esc(outcomeLabel(c.rally))}</b> · ${esc(shotLabel(c.rally.finalShot))} · ${esc(zoneLabel(c.rally.zone))}
+            <span class="muted small">G${c.rally.gameNumber} ${c.rally.myScore}–${c.rally.oppScore}</span></span>
+          <span class="tnum muted small">${fmtTime(c.rally.videoTime)}</span></button></li>`
+          )
+          .join('')
+      : '<li class="muted small" style="padding:8px 0">No rallies match these filters.</li>';
+  }
+
+  function play(c, rest = []) {
+    if (!player) return void loadVideo().then(() => player && play(c, rest));
+    current = c.rally.id;
+    queue = rest;
+    draw();
+    player.playClip(c.start, c.end, () => {
+      const next = queue.shift();
+      if (next) play(next, queue);
+      else (current = null), draw();
+    });
+  }
+
+  async function loadVideo() {
+    const file = await pickVideoFile();
+    if (!file) return;
+    if (match.video && !sameFile(match.video, file) && !confirm(`This isn't the file logged with this match (${match.video.name}). Clips may not line up. Use it anyway?`)) return;
+    player?.destroy();
+    player = mountPlayer(el.querySelector('.clip-player'), file);
+    el.querySelector('[data-load]').textContent = 'Change video';
+    el.querySelector('[data-load]').classList.remove('primary');
+  }
+
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-load]')) return void loadVideo();
+    if (e.target.closest('[data-all]')) {
+      const v = visible();
+      if (v.length) play(v[0], v.slice(1));
+      return;
+    }
+    const b = e.target.closest('[data-clip]');
+    if (b) play(clips.find((c) => c.rally.id === b.dataset.clip));
+  });
+  el.addEventListener('change', (e) => {
+    const s = e.target.closest('[data-f]');
+    if (!s) return;
+    f[s.dataset.f] = s.value;
+    queue = [];
+    draw();
+  });
+  const onKey = (e) => {
+    if (ignoreKey(e) || (e.key === ' ' && e.target.closest?.('button,summary,label'))) return;
+    if (playerKey(player, e)) e.preventDefault();
+  };
+  document.addEventListener('keydown', onKey);
+  draw();
+
+  return {
+    filterZone(zone) {
+      f.zone = zone;
+      el.querySelector('[data-f=zone]').value = zone;
+      draw();
+    },
+    destroy() {
+      document.removeEventListener('keydown', onKey);
+      player?.destroy();
+    },
+  };
 }

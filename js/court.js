@@ -62,7 +62,7 @@ export function courtSVG(o = {}) {
     const cy = r.y + r.h / 2;
     const attrs = o.interactive
       ? `role="button" tabindex="0" aria-label="${esc(z.label)}" aria-pressed="${o.selected === z.key}" data-zone="${z.key}"`
-      : `tabindex="0" ${o.tips?.[z.key] ? `data-tip="${esc(o.tips[z.key])}"` : ''} aria-label="${esc(z.label)}${lab ? ': ' + esc(lab.text) : ''}"`;
+      : `tabindex="0" data-zone-cell="${z.key}" ${o.tips?.[z.key] ? `data-tip="${esc(o.tips[z.key])}"` : ''} aria-label="${esc(z.label)}${lab ? ': ' + esc(lab.text) : ''}"`;
     const inset = fill ? 1 : 0; // 2px surface gap between filled cells
     return `<rect class="zone ${fill ? 'cell' : ''}" ${attrs} x="${r.x + inset}" y="${r.y + inset}" width="${r.w - inset * 2}" height="${r.h - inset * 2}" ${fill ? `style="fill:${fill}" rx="3"` : ''}/>
       ${lab ? `<text x="${cx}" y="${cy - (lab.sub ? 7 : 0)}" fill="${ink}" style="fill:${ink}">${esc(lab.text)}</text>` : ''}

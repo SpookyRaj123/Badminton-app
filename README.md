@@ -7,7 +7,9 @@ Plain HTML, CSS and JavaScript (ES modules). There's no build step and no backen
 ## Features
 
 - **Quick logger.** Each rally takes three taps: the **zone** on your half of the court, the **final shot**, then the **outcome**. The forehand/backhand and rally-length toggles keep their last value. Scoring follows badminton rules: 21 points, win by 2, capped at 30, best of 3. The app tracks the server and service court (right on even, left on odd), and flags game point, match point and the interval at 11. There's an undo button. In doubles, a lost-point error takes one extra tap to say who made it (you or your partner).
+- **Log from video.** Choose "From a video" when creating a match, or tap **🎬 Video** in the logger, then pick a video file on your device. The video plays next to the logger. Your first tap on a rally pauses it (you can turn this off) and the outcome tap resumes it. Every rally is stamped with the video time. There's frame stepping, a speed control from 0.25× to 2×, and keyboard shortcuts for laptops (below). The video is never uploaded or copied into the app; it only remembers the file's name and size, so pick the same file again to carry on where you left off.
 - **Match summary.** Shows the result, a momentum chart for each game, a zone heatmap, unforced errors by shot, and the shot+zone pair that cost you the most points ("biggest leak").
+- **Rally clips.** For matches logged from video, the summary lists every rally as a clip. Filter by outcome (e.g. "my unforced errors"), zone and shot, then play one clip or all of them in a row. Tapping a zone on the heatmap shows that zone's rallies.
 - **Dashboard.** You can filter by mode (singles/doubles) and date range. It shows:
   - points won on serve vs receive
   - unforced errors by shot
@@ -18,6 +20,24 @@ Plain HTML, CSS and JavaScript (ES modules). There's no build step and no backen
 - **Work on this.** Every shot type, zone, rally length, serve/receive and clutch category is scored. Your top 3 weaknesses come with the numbers behind them and 2–3 singles drills from the built-in library. Singles and doubles are ranked separately.
 - **Progress.** A weekly line chart for each of your current top weaknesses, plus points won per week.
 - **Data.** Export and import everything as JSON, export rallies as CSV, switch between dark and light themes, and add or remove demo data.
+
+## Keyboard shortcuts (logging from video)
+
+| Keys | Action |
+|---|---|
+| Space | Play / pause |
+| ← → | Back / forward 1 s (Shift: 5 s) |
+| , . | Previous / next frame |
+| [ ] | Slower / faster |
+| Q W · A S · Z X | Zone: front, mid, back (left key = left zone) |
+| V C D M N K L R P B | Serve, clear, drop, smash, net shot, net kill, lift, drive, push, block |
+| 1 2 3 | Won: my winner, opponent forced error, opponent error |
+| 4 5 6 | Lost: opponent winner, my forced error, my error |
+| F | Toggle forehand / backhand |
+| 7 8 9 | Short / medium / long rally |
+| U or Backspace | Undo |
+
+Phones usually record MP4 (H.264 or HEVC). Chrome, Safari and Edge play H.264. HEVC plays on Safari, and in Chrome only on some devices.
 
 ## How the numbers work
 
@@ -51,7 +71,7 @@ Every path is relative, so the app works under the `/<repo>/` sub-path. `.nojeky
 ## Tests
 
 ```sh
-npm test   # node --test: scoring rules, stats, weakness ranking, drills, import/export, PWA file list
+npm test   # node --test: scoring rules, stats, weakness ranking, drills, video clips, import/export, PWA file list
 ```
 
 Requires Node 18+. There are no dependencies to install.
@@ -73,6 +93,7 @@ js/charts.js            SVG bars, segmented bar, line chart, tooltips
 js/court.js             SVG half-court (logger + heatmap)
 js/widgets.js           stat cards shared by dashboard and summary
 js/io.js                JSON / CSV export, validated import
+js/video.js             video player, clip ranges, file matching
 js/demo.js              demo data generator
 js/views/*.js           one module per screen
 tests/*.test.js         unit tests

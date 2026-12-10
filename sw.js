@@ -1,6 +1,6 @@
 // Service worker: precache the app shell so Shuttle Stats works fully offline.
 // Bump VERSION whenever any file below changes so installed apps pick up the update.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `shuttle-stats-${VERSION}`;
 const ASSETS = [
   './',
@@ -24,6 +24,7 @@ const ASSETS = [
   './js/scoring.js',
   './js/stats.js',
   './js/ui.js',
+  './js/video.js',
   './js/weakness.js',
   './js/widgets.js',
   './js/views/dashboard.js',

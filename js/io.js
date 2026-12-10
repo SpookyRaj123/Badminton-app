@@ -10,6 +10,7 @@ export function toJSON({ matches, rallies }) {
 
 const oneOf = (v, list) => list.includes(v);
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
+const time = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1e6 ? v : undefined);
 const int = (v) => (Number.isInteger(v) && v >= 0 && v <= 99 ? v : null);
 const KEYS = {
   shot: SHOTS.map((s) => s.key),
@@ -49,6 +50,11 @@ export function parseBackup(text) {
       winner: oneOf(m.winner, ['me', 'opponent']) ? m.winner : null,
       endedEarly: m.endedEarly === true,
       demo: m.demo === true,
+      source: m.source === 'video' ? 'video' : 'live',
+      video: m.video && typeof m.video.name === 'string'
+        ? { name: str(m.video.name, 255), size: Number.isFinite(m.video.size) ? m.video.size : 0, type: str(m.video.type, 60), lastModified: Number.isFinite(m.video.lastModified) ? m.video.lastModified : 0, ...(Number.isFinite(m.video.duration) ? { duration: m.video.duration } : {}) }
+        : undefined,
+      videoPos: time(m.videoPos),
       createdAt: str(m.createdAt, 40) || new Date().toISOString(),
       updatedAt: str(m.updatedAt, 40) || new Date().toISOString(),
     });
@@ -81,12 +87,13 @@ export function parseBackup(text) {
       oppScore: r.oppScore,
       whoErred: oneOf(r.whoErred, ['me', 'partner']) ? r.whoErred : null,
       createdAt: str(r.createdAt, 40),
+      ...(time(r.videoTime) !== undefined ? { videoTime: r.videoTime } : {}),
     });
   }
   return { matches, rallies, skipped };
 }
 
-const CSV_COLS = ['date', 'mode', 'opponents', 'partner', 'matchId', 'gameNumber', 'rallyNo', 'server', 'pointWinner', 'endType', 'finalShot', 'side', 'zone', 'rallyLength', 'myScore', 'oppScore', 'whoErred'];
+const CSV_COLS = ['date', 'mode', 'opponents', 'partner', 'matchId', 'gameNumber', 'rallyNo', 'server', 'pointWinner', 'endType', 'finalShot', 'side', 'zone', 'rallyLength', 'myScore', 'oppScore', 'whoErred', 'videoTime'];
 
 function cell(v) {
   let s = v === null || v === undefined ? '' : String(v);

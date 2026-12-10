@@ -15,6 +15,12 @@ export async function render(root) {
           <label><input type="radio" name="mode" value="doubles"><span>Doubles</span></label>
         </div>
       </div>
+      <div class="field"><span>Logging</span>
+        <div class="seg" role="radiogroup" aria-label="Logging source">
+          <label><input type="radio" name="source" value="live" checked><span>Live, courtside</span></label>
+          <label><input type="radio" name="source" value="video"><span>From a video</span></label>
+        </div>
+      </div>
       <label class="field"><span>Date</span><input type="date" name="date" value="${todayISO()}" required></label>
       <label class="field"><span id="opp1-label">Opponent</span><input type="text" name="opp1" list="names" placeholder="Name" maxlength="60"></label>
       <div class="doubles-only">
@@ -59,6 +65,7 @@ export async function render(root) {
       opponents,
       partner: mode === 'doubles' ? clean('partner') : '',
       firstServer: f.get('firstServer') === 'opponent' ? 'opponent' : 'me',
+      source: f.get('source') === 'video' ? 'video' : 'live',
       games: [],
       notes: clean('notes'),
       status: 'in-progress',
