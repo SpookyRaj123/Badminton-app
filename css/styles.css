@@ -231,6 +231,9 @@ body.no-nav #toast { bottom: calc(var(--safe-b) + 14px); }
 .tile .val { font-size: 1.6rem; font-weight: 650; margin-top: 2px; }
 .tile .sub { font-size: 0.78rem; color: var(--text-2); }
 .hero { font-size: 3.2rem; font-weight: 700; line-height: 1; }
+.games-hero { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 2.6rem; }
+.games-hero span { color: var(--text-2); }
+.games-hero span.gw { color: var(--text); }
 .chart { width: 100%; display: block; overflow: visible; }
 .chart .tick { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart .lbl { fill: var(--text); font-size: 12px; }

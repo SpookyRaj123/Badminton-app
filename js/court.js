@@ -24,18 +24,18 @@ export function zoneRect(key) {
   return { x: PAD + x0, y: PAD + NET_H + y0, w: W / 2, h: y1 - y0 };
 }
 
-function lines() {
+function lines(outlineOnly = false) {
   const x = PAD;
   const y = PAD + NET_H;
   const l = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
   return `
     <g class="court-lines" stroke="var(--court-line)" stroke-width="1.5" fill="none" pointer-events="none">
       <rect x="${x}" y="${y}" width="${W}" height="${L}"/>
-      ${l(x + SIDE, y, x + SIDE, y + L)}
+      ${outlineOnly ? '' : `${l(x + SIDE, y, x + SIDE, y + L)}
       ${l(x + W - SIDE, y, x + W - SIDE, y + L)}
       ${l(x, y + SHORT, x + W, y + SHORT)}
       ${l(x, y + LONG_D, x + W, y + LONG_D)}
-      ${l(x + W / 2, y + SHORT, x + W / 2, y + L)}
+      ${l(x + W / 2, y + SHORT, x + W / 2, y + L)}`}
     </g>
     <g pointer-events="none">
       <rect x="${x - 4}" y="${PAD}" width="${W + 8}" height="${NET_H - 3}" fill="url(#net)" stroke="var(--court-line)" stroke-width="1"/>
@@ -71,6 +71,6 @@ export function courtSVG(o = {}) {
   return `<svg class="court ${o.className || ''}" viewBox="${COURT_VIEWBOX}" ${o.title ? `role="group" aria-label="${esc(o.title)}"` : ''}>
     <defs><pattern id="net" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0L4 4M4 0L0 4" stroke="var(--court-line)" stroke-width=".6" opacity=".6"/></pattern></defs>
     <rect x="${PAD}" y="${PAD + NET_H}" width="${W}" height="${L}" fill="${o.fills ? 'var(--surface-2)' : 'var(--court)'}" rx="2"/>
-    ${o.fills ? zones + lines() : lines() + zones}
+    ${o.fills ? zones + lines(true) : lines() + zones}
   </svg>`;
 }
