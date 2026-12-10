@@ -34,6 +34,7 @@ Plain HTML, CSS and JavaScript (ES modules). There's no build step and no backen
 | 1 2 3 | Won: my winner, opponent forced error, opponent error |
 | 4 5 6 | Lost: opponent winner, my forced error, my error |
 | F | Toggle forehand / backhand |
+| ? | Show what every logger button means |
 | 7 8 9 | Short / medium / long rally |
 | U or Backspace | Undo |
 

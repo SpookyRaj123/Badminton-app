@@ -39,7 +39,8 @@ export async function render(root, matchId) {
     <div class="logger-layout">
     <section id="video-pane" hidden></section>
     <div class="logger">
-      <div class="status-line">${backHome()}<span id="st-left"></span><span id="st-right"></span></div>
+      <div class="status-line">${backHome()}<span id="st-left"></span><span id="st-right"></span>
+        <button type="button" class="help-btn" id="help" aria-label="What do these buttons mean?" title="What do these mean? (?)">?</button></div>
       <div class="scorebar" aria-live="polite">
         <div class="who" style="grid-column:1/3">${esc(meName)}</div>
         <div></div>
@@ -54,11 +55,13 @@ export async function render(root, matchId) {
       <div class="court-wrap">
         <div class="grow" id="court-slot"></div>
         <div class="toggles">
-          <div class="seg" role="group" aria-label="Forehand or backhand" id="side-seg">
-            ${SIDES.map((s) => `<button type="button" data-side="${s.key}">${s.short}</button>`).join('')}
+          <div class="tg-label" id="side-label">Final shot side</div>
+          <div class="seg" role="group" aria-labelledby="side-label" id="side-seg">
+            ${SIDES.map((s) => `<button type="button" data-side="${s.key}">${s.label}</button>`).join('')}
           </div>
-          <div class="seg" role="group" aria-label="Rally length" id="len-seg">
-            ${LENGTHS.map((l) => `<button type="button" data-len="${l.key}" title="${l.range} shots">${l.label[0]}<small class="muted">${l.range}</small></button>`).join('')}
+          <div class="tg-label" id="len-label">Rally length</div>
+          <div class="seg" role="group" aria-labelledby="len-label" id="len-seg">
+            ${LENGTHS.map((l) => `<button type="button" data-len="${l.key}" aria-label="${l.label}, ${l.range} shots">${l.label}<small class="muted">${l.range} shots</small></button>`).join('')}
           </div>
         </div>
       </div>
@@ -100,6 +103,7 @@ export async function render(root, matchId) {
       <tr><td>F</td><td>Toggle forehand / backhand</td></tr>
       <tr><td>7 8 9</td><td>Short / medium / long rally</td></tr>
       <tr><td>U or Backspace</td><td>Undo</td></tr>
+      <tr><td>?</td><td>What the buttons mean</td></tr>
     </tbody></table></details>`;
 
   function showVideoPane() {
@@ -216,6 +220,50 @@ export async function render(root, matchId) {
     else if (!sel.shot) hint.textContent = `${zoneLabel(sel.zone)} · ② Tap the final shot`;
     else hint.textContent = `${zoneLabel(sel.zone)} · ${shotLabel(sel.shot)} · ③ Tap the outcome`;
     return st;
+  }
+
+  function showHelp() {
+    if (document.querySelector('.sheet-backdrop')) return;
+    const bd = document.createElement('div');
+    bd.className = 'sheet-backdrop';
+    const row = (term, text) => `<dt>${term}</dt><dd>${text}</dd>`;
+    bd.innerHTML = `<div class="sheet help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <h3 id="help-title">What the buttons mean</h3>
+      <p class="muted small">Log each rally in three taps: zone, final shot, outcome. Then check the two toggles.</p>
+      <dl>
+        ${row('Zone (court)', 'Where <b>you</b> were on your half of the court when the rally ended, as you face the net. Front = near the net, back = near the back line.')}
+        ${row('Final shot', 'The <b>last shot of the rally</b>. That\'s the shot that won the point, or the one that went out or into the net. It can be yours or your opponent\'s.')}
+        ${row('Forehand / Backhand', 'The side you played the final shot on, or tried to. <b>Forehand</b> = your racket side. <b>Backhand</b> = across your body, the non-racket side. It stays set until you change it.')}
+        ${row('Rally length', 'How many shots the rally had, <b>counting the serve</b>. <b>Short</b> = 1–4 shots, <b>Medium</b> = 5–10, <b>Long</b> = 11 or more. It stays set until you change it.')}
+      </dl>
+      <h4>Outcome: I won the point</h4>
+      <dl>
+        ${row('My winner', 'Your shot won the point outright. They didn\'t get it back.')}
+        ${row('Opp forced err', 'You put them under pressure and they made an error.')}
+        ${row('Opp error', 'They missed with no pressure from you (an unforced error).')}
+      </dl>
+      <h4>Outcome: I lost the point</h4>
+      <dl>
+        ${row('Opp winner', 'Their shot won the point outright. You couldn\'t get it back.')}
+        ${row('My forced err', 'You made an error because their shot put you under pressure.')}
+        ${row('My error', 'You missed with no pressure (an unforced error). These count 1.5× in your weaknesses.')}
+      </dl>
+      ${doubles ? '<p class="muted small">Doubles: when your side makes an error, you\'ll be asked whether it was you or your partner.</p>' : ''}
+      <button class="btn primary block" type="button" data-close>Got it</button>
+    </div>`;
+    const close = () => {
+      bd.remove();
+      document.removeEventListener('keydown', onEsc);
+      $('#help', root)?.focus();
+    };
+    const onEsc = (e) => e.key === 'Escape' && close();
+    bd.addEventListener('click', (e) => (e.target === bd || e.target.closest('[data-close]')) && close());
+    document.addEventListener('keydown', onEsc);
+    document.body.appendChild(bd);
+    const sheet = bd.querySelector('.help-sheet');
+    sheet.tabIndex = -1;
+    sheet.focus({ preventScroll: true });
+    sheet.scrollTop = 0;
   }
 
   function askWhoErred() {
@@ -408,10 +456,12 @@ export async function render(root, matchId) {
     else if (!used && k === 'f') select('side', side === 'forehand' ? 'backhand' : 'forehand'), (used = true);
     else if (!used && /^[1-6]$/.test(k)) logOutcome(OUTCOMES[Number(k) - 1].key), (used = true);
     else if (!used && (k === 'u' || k === 'Backspace')) undo(), (used = true);
+    else if (!used && k === '?') showHelp(), (used = true);
     if (used) e.preventDefault();
   };
   document.addEventListener('keydown', onKey);
   $('#undo', root).addEventListener('click', undo);
+  $('#help', root).addEventListener('click', showHelp);
   $('#end', root).addEventListener('click', endMatch);
   $('#vid-toggle', root).addEventListener('click', () => (videoMode && pane.hidden === false ? hideVideoPane() : showVideoPane()));
 
