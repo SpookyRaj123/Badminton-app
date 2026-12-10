@@ -270,8 +270,10 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .drill .dose { font-size: 0.78rem; color: var(--text); font-weight: 600; margin-top: 4px; }
 .weak-card .numbers { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; color: var(--text-2); margin: 6px 0 4px; }
 .weak-card .numbers b { color: var(--text); }
-.meter { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--series-2) 22%, transparent); overflow: hidden; margin: 8px 0; }
+.meter { position: relative; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--series-2) 22%, transparent); overflow: hidden; margin: 8px 0; }
 .meter > div { height: 100%; background: var(--series-2); border-radius: 4px; }
+.meter .base { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; }
+.meter { overflow: visible; }
 
 @media (min-width: 560px) {
   .tiles { grid-template-columns: repeat(4, 1fr); }
