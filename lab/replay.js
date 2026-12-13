@@ -290,6 +290,7 @@ function updatePlayer(P, p, pid, t, view) {
     const q = sampleAt(s).p[pid];
     if (!q || q.half !== p.half) break;
     const v = toV(q.xy[0], q.xy[1]);
+    if (n && Math.hypot(v.x - pos.getX(n - 1), v.z - pos.getZ(n - 1)) > 0.6) break; // tracking glitch: stop the trail
     pos.setXYZ(n++, v.x, 0.008, v.z);
   }
   pos.needsUpdate = true;
