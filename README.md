@@ -48,6 +48,16 @@ Phones usually record MP4 (H.264 or HEVC). Chrome, Safari and Edge play H.264. H
 - **Drill choice.** If most of the points in a shot category are your own errors, you get technique drills. If most are the opponent's winners, you get drills on how to respond.
 - **Attacking shots** are smash, drop, net kill, drive and push. **Defensive shots** are clear, lift, net shot and block. Serves are counted separately.
 
+## Lab: 3D replay from video (prototype)
+
+`lab/` is a test bed for the auto-logger. It is not part of the installed app.
+
+- `lab/tracker/`: Python scripts that read a fixed-camera video. They calibrate the court from its lines,
+  track both players, and estimate each player's 3D pose. See [lab/tracker/README.md](lab/tracker/README.md).
+- `lab/replay.html`: opens the tracker's output as a 3D court you can orbit. You can view it from the
+  video's own angle, from behind, from the side or from the top, and play it in sync with the video.
+  It also shows each player's movement heatmap, time by zone and distance covered.
+
 ## Run locally
 
 Any static file server works. ES modules and the service worker won't run from `file://`.
@@ -98,4 +108,6 @@ js/video.js             video player, clip ranges, file matching
 js/demo.js              demo data generator
 js/views/*.js           one module per screen
 tests/*.test.js         unit tests
+lab/replay.html         3D replay prototype (three.js, vendored in lab/vendor)
+lab/tracker/            offline video tracker (Python prototype)
 ```

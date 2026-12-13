@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>3D replay · Shuttle Stats lab</title>
+  <meta name="theme-color" content="#0b0b0b">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="replay.css">
+  <script>
+    try {
+      const t = JSON.parse(localStorage.getItem('ss:theme'));
+      if (t) document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+</head>
+<body class="lab">
+  <header class="lab-head">
+    <a class="back-btn" href="../index.html">← App</a>
+    <h1>3D replay <span class="chip">lab prototype</span></h1>
+    <div class="lab-open">
+      <label class="btn">Open tracking data<input type="file" id="pickData" accept=".json,application/json" hidden></label>
+      <label class="btn">Add video<input type="file" id="pickVideo" accept="video/*" hidden></label>
+    </div>
+  </header>
+
+  <div id="intro" class="card intro">
+    <p><strong>Open a tracking file</strong> made by the video tracker (<code>lab/tracker</code>). Add the same video to watch it side by side, in sync.</p>
+    <p class="muted">Nothing is uploaded: files stay in this browser tab.</p>
+  </div>
+
+  <div id="app" class="lab-grid" hidden>
+    <section class="stage">
+      <div class="viewport" id="viewport">
+        <canvas id="three" aria-label="3D court with both players"></canvas>
+        <div class="labels" id="labels"></div>
+        <div class="no-view" id="noView" hidden>No court view here (title card or cut)</div>
+        <video id="video" class="pip" playsinline muted hidden></video>
+        <div class="views seg" role="group" aria-label="Viewpoint">
+          <button data-view="camera" aria-pressed="true">Video angle</button>
+          <button data-view="behind" aria-pressed="false">Behind</button>
+          <button data-view="side" aria-pressed="false">Side</button>
+          <button data-view="top" aria-pressed="false">Top</button>
+        </div>
+      </div>
+      <div class="transport">
+        <button class="btn" id="play" aria-label="Play">▶</button>
+        <span class="time" id="time">0:00</span>
+        <div class="scrub">
+          <svg id="strip" class="strip" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <input type="range" id="seek" min="0" max="1" step="0.1" value="0" aria-label="Position in video">
+        </div>
+        <div class="seg speed" role="group" aria-label="Speed">
+          <button data-speed="0.25" aria-pressed="false">¼×</button>
+          <button data-speed="0.5" aria-pressed="false">½×</button>
+          <button data-speed="1" aria-pressed="true">1×</button>
+        </div>
+      </div>
+      <p class="muted keys"><kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 5 s · <kbd>,</kbd><kbd>.</kbd> one step · <kbd>1</kbd>–<kbd>4</kbd> viewpoints · drag to orbit, scroll to zoom</p>
+    </section>
+    <aside class="side" id="side"></aside>
+  </div>
+  <div id="tooltip" role="tooltip" hidden></div>
+  <script type="module" src="replay.js"></script>
+</body>
+</html>
