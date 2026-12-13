@@ -23,6 +23,7 @@ const BONES = [
 const ZONE_ROWS = [['front', 0, 1.98], ['mid', 1.98, 4.6], ['back', 4.6, 6.7]];
 
 let data, frames, dt, duration, colors, t0;
+let rallies = [], shuttlePts = []; // from the shuttle tracker, when the file has it
 const DEFAULT_COLORS = PLAYER_COLORS;
 const state = { t: 0, playing: false, speed: 1, last: 0, video: null, view: 'camera' };
 initTooltips();
@@ -35,6 +36,12 @@ export function showReplay(d) {
   frames = smooth(d.frames);
   duration = frames[frames.length - 1].t;
   t0 = frames[0].t; // a replay can cover just part of a video
+  rallies = d.shuttle?.rallies || [];
+  // every flight point, in time order: [t, x, y, flight]
+  shuttlePts = (d.shuttle?.flights || []).flatMap((f, i) => f.map(([t, x, y]) => [t, x, y, i])).sort((a, b) => a[0] - b[0]);
+  $('#rallyKeys').hidden = !rallies.length;
+  $('#rallyHud').hidden = true;
+  hudKey = null;
   $('#app').hidden = false;
   $('#seek').min = t0;
   $('#seek').max = duration;
@@ -148,6 +155,9 @@ function initScene() {
 function resize() {
   const el = $('#viewport');
   renderer.setSize(el.clientWidth, el.clientHeight, false);
+  const layer = $('#shuttleLayer'), r = Math.min(devicePixelRatio, 2);
+  layer.width = Math.round(el.clientWidth * r);
+  layer.height = Math.round(el.clientHeight * r);
   camera.aspect = el.clientWidth / el.clientHeight;
   if (state.view === 'camera') camera.fov = videoFov();
   camera.updateProjectionMatrix();
@@ -374,6 +384,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === '.') (setPlaying(false), seek(state.t + dt));
   else if (k === ',') (setPlaying(false), seek(state.t - dt));
   else if ('1234'.includes(k) && k.length === 1) setView(['camera', 'behind', 'side', 'top'][+k - 1]);
+  else if ((k === 'n' || k === 'p') && rallies.length) jumpRally(k === 'n' ? 1 : -1);
   else return;
   e.preventDefault();
 });
@@ -394,6 +405,8 @@ function loop(now) {
   updateDots(s);
   controls.update();
   renderer.render(scene, camera);
+  drawShuttle();
+  updateRally();
   requestAnimationFrame(loop);
 }
 
@@ -405,6 +418,11 @@ function drawStrip() {
   let html = `<rect width="1000" height="8" fill="var(--surface-3)"/>`;
   const span = Math.max(0.1, duration - t0);
   for (const [a, b] of data.shots) html += `<rect x="${((a - t0) / span) * 1000}" width="${Math.max(1, ((b - a) / span) * 1000)}" height="8" fill="var(--text-2)" opacity="0.55"/>`;
+  // rallies (shuttle tracking): accent bars, with a tick per shot in the hitter's colour
+  for (const r of rallies) {
+    html += `<rect x="${((r.t0 - t0) / span) * 1000}" width="${Math.max(1.5, ((r.t1 - r.t0) / span) * 1000)}" y="3" height="5" fill="var(--accent)" opacity="0.85"/>`;
+    for (const sh of r.shots) html += `<rect x="${((sh.t - t0) / span) * 1000}" width="1.2" height="3" fill="${sh.pid === null ? 'var(--text-2)' : colors[sh.pid]}"/>`;
+  }
   svg.innerHTML = html;
 }
 
@@ -460,6 +478,7 @@ function zoneSVG(s) {
 function renderSide() {
   const side = $('#side');
   side.innerHTML =
+    ralliesCard() +
     data.summary
       .map(
         (s, pid) => `<div class="card">
@@ -480,6 +499,123 @@ function renderSide() {
     `<p class="muted note">Both maps use each player's own half, net at the top and their left on the left, like the app.
     Positions come from the feet, so a lunge counts where the front foot lands. ${Math.round(data.dt * 100) / 100 === 0.1 ? '10' : Math.round(1 / data.dt)} samples a second.</p>`;
 }
+// ---------------------------------------------------------------- rallies (shuttle tracking, beta)
+function ralliesCard() {
+  if (!data.shuttle) return '';
+  if (!rallies.length)
+    return `<div class="card"><h2>Rallies <span class="chip">beta</span></h2>
+      <p class="muted note">The shuttle wasn't seen clearly enough to find rallies in this video. It works best when the shuttle flies against a plain wall or floor.</p></div>`;
+  const counts = rallies.map((r) => r.shots.length);
+  const total = counts.reduce((a, b) => a + b, 0);
+  const longest = rallies.reduce((best, r) => (r.shots.length > best.shots.length ? r : best), rallies[0]);
+  const by = [0, 1].map((pid) => rallies.reduce((s, r) => s + r.shots.filter((x) => x.pid === pid).length, 0));
+  const most = Math.max(1, ...by);
+  const rows = rallies
+    .map(
+      (r, i) => `<li><button type="button" data-rally="${i}" aria-label="Rally ${i + 1} at ${fmt(r.t0)}, about ${r.shots.length} shots, ${(r.t1 - r.t0).toFixed(1)} seconds">
+        <span class="n">${i + 1} · ${fmt(r.t0)}</span>
+        <span class="ticks">${r.shots.map((x) => `<i style="background:${x.pid === null ? 'var(--text-2)' : colors[x.pid]}"></i>`).join('')}</span>
+        <span class="meta">${r.shots.length} shot${r.shots.length === 1 ? '' : 's'} · ${(r.t1 - r.t0).toFixed(0)} s</span></button></li>`,
+    )
+    .join('');
+  return `<div class="card">
+    <h2>Rallies <span class="chip">beta</span></h2>
+    <div class="pstats">
+      <div><b>${rallies.length}</b><span>rallies</span></div>
+      <div><b>${(total / rallies.length).toFixed(1)}</b><span>shots per rally</span></div>
+      <div><b>${longest.shots.length}</b><span>most in one</span></div>
+    </div>
+    <div class="rally-split">${[0, 1]
+      .map((pid) => `<div><span>${esc(data.players[pid])}</span><span class="bar"><i style="width:${(by[pid] / most) * 100}%;background:${colors[pid]}"></i></span><span>${by[pid]} shots</span></div>`)
+      .join('')}</div>
+    <ol class="rally-list" id="rallyList">${rows}</ol>
+    <p class="muted note">Found by following the shuttle. Counts are approximate: fast, flat shots against the crowd are often missed.
+      A new rally starts at every cut in the video. Click a rally to jump to it, or press N / P.</p>
+  </div>`;
+}
+$('#side').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rally]');
+  if (b) seek(rallies[+b.dataset.rally].t0 - 0.5);
+});
+const rallyAt = (t) => rallies.findIndex((r) => t >= r.t0 - 0.05 && t <= r.t1 + 0.05);
+function jumpRally(dir) {
+  const t = state.t + 0.01;
+  const target = dir > 0 ? rallies.find((r) => r.t0 - 0.5 > t) : [...rallies].reverse().find((r) => r.t0 - 0.5 < t - 1);
+  if (target) seek(target.t0 - 0.5);
+}
+let hudKey = null;
+function updateRally() {
+  if (!rallies.length) return;
+  const i = rallyAt(state.t);
+  const shot = i < 0 ? 0 : rallies[i].shots.filter((x) => x.t <= state.t).length;
+  const key = `${i}:${shot}`;
+  if (key === hudKey) return;
+  const prev = hudKey === null ? -2 : +hudKey.split(':')[0];
+  hudKey = key;
+  const hud = $('#rallyHud');
+  hud.hidden = i < 0;
+  if (i >= 0) hud.textContent = `Rally ${i + 1} of ${rallies.length} · shot ${shot}/${rallies[i].shots.length}`;
+  if (prev !== i) {
+    $$('#rallyList [data-rally]').forEach((b) => b.setAttribute('aria-current', String(+b.dataset.rally === i)));
+    const cur = $(`#rallyList [data-rally="${i}"]`);
+    const list = $('#rallyList');
+    if (cur && list) {
+      const top = cur.offsetTop - list.offsetTop;
+      if (top < list.scrollTop || top > list.scrollTop + list.clientHeight - cur.offsetHeight) list.scrollTop = top - 40;
+    }
+  }
+}
+
+/** The shuttle's last 0.35 s, drawn over the 3D view in "Video angle" (where the picture lines up with the video). */
+function drawShuttle() {
+  const layer = $('#shuttleLayer');
+  const ctx = layer.getContext('2d');
+  ctx.clearRect(0, 0, layer.width, layer.height);
+  if (!shuttlePts.length || state.view !== 'camera') return;
+  const { f, cx, cy, R, C } = data.camera;
+  const W = layer.width, H = layer.height;
+  // the pixel's viewing ray from the filming camera, through the 3D camera actually rendering the scene
+  const toScreen = (x, y) => {
+    const a = (x - cx) / f, b = (y - cy) / f;
+    const d = [0, 1, 2].map((k) => R[0][k] * a + R[1][k] * b + R[2][k]);
+    const P = toV(C[0] + d[0] * 10, C[1] + d[1] * 10, C[2] + d[2] * 10).project(camera);
+    return [((P.x + 1) / 2) * W, ((1 - P.y) / 2) * H];
+  };
+  let lo = 0, hi = shuttlePts.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (shuttlePts[mid][0] < state.t - 0.35) lo = mid + 1;
+    else hi = mid;
+  }
+  const r = Math.min(devicePixelRatio, 2);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const prev = new Map(); // flight → its last point drawn (two flights can overlap in time)
+  for (let i = lo; i < shuttlePts.length && shuttlePts[i][0] <= state.t; i++) {
+    const [t, x, y, fi] = shuttlePts[i];
+    const p = toScreen(x, y);
+    const q = prev.get(fi);
+    if (q && t - q.t < 0.15) {
+      ctx.strokeStyle = `rgba(255, 225, 77, ${0.25 + 0.75 * (1 - (state.t - t) / 0.35)})`;
+      ctx.lineWidth = 2.5 * r;
+      ctx.beginPath();
+      ctx.moveTo(q.p[0], q.p[1]);
+      ctx.lineTo(p[0], p[1]);
+      ctx.stroke();
+    }
+    prev.set(fi, { t, p });
+  }
+  for (const { t, p } of prev.values()) {
+    if (state.t - t >= 0.1) continue; // that flight has ended
+    ctx.fillStyle = '#ffe14d';
+    ctx.strokeStyle = '#0b0b0b';
+    ctx.lineWidth = 1.5 * r;
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], 4.5 * r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
 function updateDots(s) {
   $$('.now').forEach((c) => {
     const p = s.p[+c.dataset.pid];

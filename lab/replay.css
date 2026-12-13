@@ -15,6 +15,9 @@ body.lab { padding: 12px 16px 24px; max-width: 1500px; margin: 0 auto; }
 .plabel { position: absolute; transform: translate(-50%, -100%); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 999px;
   background: rgba(11, 11, 11, 0.72); color: #fff; white-space: nowrap; display: flex; gap: 5px; align-items: center; }
 .plabel i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.viewport .shuttle-layer { position: absolute; inset: 0; pointer-events: none; }
+.rally-hud { position: absolute; top: 10px; left: 10px; font-size: 0.78rem; font-weight: 600; padding: 5px 10px; border-radius: 999px;
+  background: rgba(11, 11, 11, 0.72); color: #fff; pointer-events: none; font-variant-numeric: tabular-nums; }
 .no-view { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgba(0, 0, 0, 0.55); font-weight: 600; }
 .pip { position: absolute; left: 10px; bottom: 10px; width: 34%; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.25); background: #000; cursor: pointer; }
 .pip.big { width: calc(100% - 20px); top: 10px; bottom: auto; height: calc(100% - 20px); object-fit: contain; }
@@ -94,3 +97,20 @@ body.lab [hidden] { display: none !important; }
 .who-btn img { height: 96px; border-radius: 8px; }
 .who-btn span { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .side .thumb { height: 34px; border-radius: 6px; }
+
+/* ---------- rallies (shuttle tracking) ---------- */
+.rally-split { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 10px; font-size: 0.8rem; }
+.rally-split div { display: grid; grid-template-columns: minmax(0, 7em) 1fr auto; gap: 8px; align-items: center; }
+.rally-split span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rally-split .bar { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.rally-split .bar i { display: block; height: 100%; }
+.rally-list { list-style: none; margin: 0; padding: 0; max-height: 230px; overflow: auto; border-top: 1px solid var(--border); }
+.rally-list button { width: 100%; display: flex; gap: 8px; align-items: center; padding: 7px 4px; background: none; border: 0;
+  border-bottom: 1px solid var(--border); color: var(--text); font: inherit; font-size: 0.82rem; cursor: pointer; text-align: left; }
+.rally-list button:hover, .rally-list button:focus-visible { background: var(--surface-2); }
+.rally-list button[aria-current='true'] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.rally-list .n { color: var(--text-2); min-width: 4.2em; }
+.rally-list .ticks { display: flex; gap: 2px; flex: 1; flex-wrap: wrap; }
+.rally-list .ticks i { width: 6px; height: 10px; border-radius: 2px; }
+@media (max-width: 700px) { .rally-hud { top: auto; left: auto; bottom: 10px; right: 10px; font-size: 0.72rem; } }
+.rally-list .meta { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }

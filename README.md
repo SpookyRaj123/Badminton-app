@@ -63,6 +63,13 @@ the result is saved with that match, or from **Data → 3D replay from a video**
    the video. Each player gets a movement heatmap, time in each zone and distance covered. On a
    match, pick which player is you, and the match page shows your numbers.
 
+**Rallies and shots (beta).** With "Shuttle" on (the default), tracking also follows the shuttle in
+every frame. The replay then marks each rally on the timeline, counts the shots in each one and who
+hit them, and draws the shuttle's trail over the "Video angle" view. N / P jump between rallies. The
+counts are approximate: the shuttle is a speck only a few pixels across, so fast, flat shots against
+a busy background are often missed. 1080p at 60 fps, filmed from behind the baseline, helps a lot.
+With the shuttle on, tracking runs no faster than the video plays (`lab/shuttle-core.js`).
+
 Works best with a fixed camera (tripod) that sees the whole court. Singles only for now. Replays are
 stored on this device but aren't in the JSON backup; use "Download data" on the replay page to keep one.
 
@@ -122,6 +129,7 @@ lab/replay.html         3D replay page (main.js controller, replay.js 3D viewer)
 lab/calib.js            court-marking screen
 lab/tracker.js          in-browser player tracking (MediaPipe Pose)
 lab/track-core.js       calibration, camera solve, identity, analysis (pure, tested)
+lab/shuttle-core.js     shuttle specks → flights → rallies and shots (pure, tested)
 lab/vendor/             three.js (minimal bundle) and MediaPipe tasks-vision + pose model
 lab/tracker/            original offline tracker (Python prototype)
 ```

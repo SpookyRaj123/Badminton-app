@@ -44,7 +44,9 @@
     <section class="stage">
       <div class="viewport" id="viewport">
         <canvas id="three" aria-label="3D court with both players"></canvas>
+        <canvas id="shuttleLayer" class="shuttle-layer" aria-hidden="true"></canvas>
         <div class="labels" id="labels"></div>
+        <div class="rally-hud" id="rallyHud" aria-live="off" hidden></div>
         <div class="no-view" id="noView" hidden>No court view here (title card or cut)</div>
         <video id="video" class="pip" playsinline muted hidden></video>
         <div class="views seg" role="group" aria-label="Viewpoint">
@@ -67,7 +69,7 @@
           <button data-speed="1" aria-pressed="true">1×</button>
         </div>
       </div>
-      <p class="muted keys"><kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 5 s · <kbd>,</kbd><kbd>.</kbd> one step · <kbd>1</kbd>–<kbd>4</kbd> viewpoints · drag to orbit, scroll to zoom</p>
+      <p class="muted keys"><kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 5 s · <kbd>,</kbd><kbd>.</kbd> one step <span id="rallyKeys" hidden>· <kbd>N</kbd><kbd>P</kbd> next/previous rally</span> · <kbd>1</kbd>–<kbd>4</kbd> viewpoints · drag to orbit, scroll to zoom</p>
     </section>
     <aside class="side" id="side"></aside>
   </div>

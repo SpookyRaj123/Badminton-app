@@ -85,9 +85,13 @@ export async function render(root, matchId) {
         if (!tr || !card) return;
         $('[data-replay-link]', card).textContent = 'Open 3D replay';
         const s = tr.data.summary?.[tr.meIndex ?? -1];
-        $('[data-replay-text]', card).textContent = s
-          ? `You covered ${s.distance_m.toLocaleString()} m (${s.m_per_min} m a minute) and stood ${s.avg_depth} m from the net on average.`
-          : 'Tracked from the match video. Open it to see both players in 3D, their heatmaps and distance covered.';
+        const ral = tr.data.shuttle?.rallies || [];
+        const shots = ral.reduce((n, r) => n + r.shots.length, 0);
+        const rallyText = ral.length ? ` The shuttle tracker found ${ral.length} rallies, about ${(shots / ral.length).toFixed(1)} shots each.` : '';
+        $('[data-replay-text]', card).textContent =
+          (s
+            ? `You covered ${s.distance_m.toLocaleString()} m (${s.m_per_min} m a minute) and stood ${s.avg_depth} m from the net on average.`
+            : 'Tracked from the match video. Open it to see both players in 3D, their heatmaps and distance covered.') + rallyText;
       })
       .catch(() => {});
 

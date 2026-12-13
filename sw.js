@@ -1,6 +1,6 @@
 // Service worker: precache the app shell so Shuttle Stats works fully offline.
 // Bump VERSION whenever any file below changes so installed apps pick up the update.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = `shuttle-stats-${VERSION}`;
 const ASSETS = [
   './',
@@ -43,6 +43,7 @@ const ASSETS = [
   './lab/calib.js',
   './lab/tracker.js',
   './lab/track-core.js',
+  './lab/shuttle-core.js',
   './lab/vendor/three.js',
 ];
 

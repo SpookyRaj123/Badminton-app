@@ -3,14 +3,17 @@
 //   2. each sample: the biggest moving blob on each half of the court
 //   3. MediaPipe Pose on a crop around each blob → feet (for the floor position) and 3D joints
 //   4. track-core.buildReplay → identity, own-half positions, heatmaps, 3D skeletons
+//   5. meanwhile every frame goes to the shuttle detector (shuttle-core.js) → flights, rallies, shots
 import { FilesetResolver, PoseLandmarker } from './vendor/mediapipe/vision_bundle.mjs';
 import { applyH, buildReplay } from './track-core.js';
+import { grayBlur, detectSpecks, analyseShuttle } from './shuttle-core.js';
 
 const BASE = new URL('./vendor/mediapipe/', import.meta.url).href;
 const FEET = [27, 28, 29, 30, 31, 32];
 const TORSO = [11, 12, 23, 24];
 const SMALL_W = 640; // working width for background subtraction (smaller videos use their own width)
 const FULL_MAX = 1280; // pose crops come from a frame at most this wide
+const SHUTTLE_W = 960; // working width for the shuttle (it is only a few pixels across)
 
 let modelsPromise = null;
 /** Two pose models (one per half, so each keeps its own tracking state). GPU if possible, else CPU. */
@@ -62,10 +65,11 @@ const canvas = (w, h) => {
 /**
  * Track both players through [start, end] at `rate` samples per second.
  * cal = calibrate() result (H, Hinv, camera) in the video's own pixel coordinates.
+ * shuttle: also look for the shuttle in every frame (plays at 1× instead of 4×, so never faster than real time).
  * Calls onProgress({ done, total, t, eta }) and onSample(record, frameCanvas, scale).
  * Resolves to { replay, thumbs }.
  */
-export async function trackVideo(video, cal, { start = 0, end = video.duration, rate = 10, names, signal, onProgress, onSample } = {}) {
+export async function trackVideo(video, cal, { start = 0, end = video.duration, rate = 10, shuttle = true, names, signal, onProgress, onSample } = {}) {
   const models = await loadModels();
   const vw = video.videoWidth, vh = video.videoHeight;
   const sw = Math.min(SMALL_W, vw), sh = Math.round((sw * vh) / vw);
@@ -119,6 +123,28 @@ export async function trackVideo(video, cal, { start = 0, end = video.duration, 
         floorCount++;
       }
     }
+
+  // ---- shuttle: three-frame differencing on every frame the browser hands us while playing
+  const dw = Math.min(SHUTTLE_W, vw), dh = Math.round((dw * vh) / vw);
+  const dcan = canvas(dw, dh);
+  const dctx = dcan.getContext('2d', { willReadFrequently: true });
+  const greyTmp = new Float32Array(dw * dh);
+  const win = []; // the last three frames: { t, g }
+  const det = { times: [], cands: [] };
+  function shuttleFrame(t) {
+    if (win.length && t <= win[win.length - 1].t + 1e-4) return; // same frame again (after a pause)
+    dctx.drawImage(video, 0, 0, dw, dh);
+    const g = win.length === 3 ? win.shift().g : new Float32Array(dw * dh);
+    grayBlur(dctx.getImageData(0, 0, dw, dh).data, dw, dh, g, greyTmp);
+    win.push({ t, g });
+    if (win.length < 3) return;
+    const d0 = win[1].t - win[0].t, d1 = win[2].t - win[1].t;
+    if (d0 > 0.1 || d1 > 0.1 || d0 > 1.6 * d1 || d1 > 1.6 * d0) return; // frames dropped: not comparable
+    const found = detectSpecks(win[0].g, win[1].g, win[2].g, dw, dh);
+    if (!found) return;
+    det.times.push(win[1].t);
+    det.cands.push(found.map(([x, y, a]) => [round((x * vw) / dw, 1), round((y * vh) / dh, 1), a]));
+  }
 
   // ---- 2. per-sample detection
   const fg = new Uint8Array(sw * sh), tmp = new Uint8Array(sw * sh), labels = new Int32Array(sw * sh);
@@ -345,7 +371,7 @@ export async function trackVideo(video, cal, { start = 0, end = video.duration, 
   } else {
     const wasMuted = video.muted, wasRate = video.playbackRate;
     video.muted = true;
-    video.playbackRate = 4;
+    video.playbackRate = shuttle ? 1 : 4; // the shuttle needs every frame; faster play skips some
     let next = start;
     try {
       await new Promise((resolve, reject) => {
@@ -361,6 +387,7 @@ export async function trackVideo(video, cal, { start = 0, end = video.duration, 
               return reject(new DOMException('Cancelled', 'AbortError'));
             }
             const t = meta.mediaTime;
+            if (shuttle && t >= start - 0.002 && t <= end + 0.002) shuttleFrame(t);
             if (t >= next - 0.002 && t <= end + 0.002) {
               video.pause();
               await handle(t);
@@ -392,6 +419,14 @@ export async function trackVideo(video, cal, { start = 0, end = video.duration, 
   const replay = buildReplay(records, { dt: step, camera: cal.camera, names });
   replay.source = 'browser';
   replay.calibration = { points: cal.points, error: cal.error };
+  if (shuttle) {
+    try {
+      replay.shuttle = analyseShuttle(det, { records, frames: replay.frames, width: vw, segments: replay.shots });
+    } catch (e) {
+      console.warn('Shuttle analysis failed', e); // an experiment: never lose the player tracking over it
+      replay.shuttle = null;
+    }
+  }
   if (thumbs.near) {
     const f = replay.frames[thumbs.index];
     const nearIs0 = f?.p[0]?.half === 'near';

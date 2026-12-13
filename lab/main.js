@@ -108,21 +108,31 @@ function setupStep(cal) {
         <button type="button" data-rate="5" aria-pressed="false">5 · quicker</button>
         <button type="button" data-rate="10" aria-pressed="true">10 · smoother</button>
       </div></div>
+    <div class="field"><span>Shuttle: rallies and shots <span class="chip">beta</span></span>
+      <div class="seg" role="group" aria-label="Track the shuttle">
+        <button type="button" data-shuttle="1" aria-pressed="true">On</button>
+        <button type="button" data-shuttle="0" aria-pressed="false">Off · quicker</button>
+      </div></div>
+    <p class="muted small">With the shuttle on, tracking can't run faster than the video plays (an 11-minute video takes at least 11 minutes).
+      Shot counts are approximate: fast, flat shots are often missed.</p>
     <div class="row wrap"><button class="btn ghost" type="button" id="back2">Back to court marks</button><span class="grow"></span>
       <button class="btn primary" type="button" id="go">Start tracking</button></div>`;
   show('setup');
-  let rate = 10;
-  $('#setup').querySelectorAll('[data-rate]').forEach((b) =>
-    b.addEventListener('click', () => {
-      rate = +b.dataset.rate;
-      $('#setup').querySelectorAll('[data-rate]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    }),
-  );
+  let rate = 10, shuttle = true;
+  const pick = (attr, set) =>
+    $('#setup').querySelectorAll(`[${attr}]`).forEach((b) =>
+      b.addEventListener('click', () => {
+        set(b.getAttribute(attr));
+        $('#setup').querySelectorAll(`[${attr}]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      }),
+    );
+  pick('data-rate', (v) => (rate = +v));
+  pick('data-shuttle', (v) => (shuttle = v === '1'));
   $('#back2').addEventListener('click', () => calibrateStep(cal.ids));
   $('#go').addEventListener('click', () => {
     const from = parseTime($('#from').value), to = parseTime($('#to').value);
     if (from === null || to === null || to - from < 2) return alert('Check the times: use minutes:seconds, at least 2 seconds apart.');
-    run(cal, Math.max(0, from), Math.min(dur, to), rate);
+    run(cal, Math.max(0, from), Math.min(dur, to), rate, shuttle);
   });
 }
 function parseTime(s) {
@@ -130,7 +140,7 @@ function parseTime(s) {
   return m ? (+m[1] || 0) * 60 + +m[2] : null;
 }
 
-async function run(cal, start, end, rate) {
+async function run(cal, start, end, rate, shuttle) {
   show('progress');
   const ctrl = new AbortController();
   $('#cancel').onclick = () => ctrl.abort();
@@ -147,6 +157,7 @@ async function run(cal, start, end, rate) {
       start,
       end,
       rate,
+      shuttle,
       names: ['Player 1', 'Player 2'],
       signal: ctrl.signal,
       onProgress: ({ phase, done, total, t, eta }) => {
