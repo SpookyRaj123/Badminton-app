@@ -43,6 +43,7 @@ export async function render(root) {
   root.innerHTML = `
     <div class="row spread"><h1>Shuttle Stats</h1>${done.length ? `<span class="muted small">${wins}–${done.length - wins} W–L</span>` : ''}</div>
     <a class="btn primary big block" href="#/new">+ New match</a>
+    <a class="btn block home-replay" href="lab/replay.html"><span aria-hidden="true">🎥</span> 3D replay from a video <span class="chip">beta</span></a>
     ${live.length ? `<h2>In progress</h2><div class="card" style="padding:4px 12px"><ul class="match-list">${live.map(item).join('')}</ul></div>` : ''}
     ${weak}
     <h2>Past matches</h2>

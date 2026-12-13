@@ -8,6 +8,7 @@ import * as work from './views/work.js';
 import * as progress from './views/progress.js';
 import * as data from './views/data.js';
 import { initTooltips } from './charts.js';
+import { toast } from './ui.js';
 
 const routes = [
   { re: /^\/?$/, view: home, tab: 'home' },
@@ -55,7 +56,20 @@ initTooltips();
 route();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // When a new version has been installed and takes over, switch to it straight away instead of on
+  // the next visit. Not mid-logging, though: there, offer a button.
+  const hadController = !!navigator.serviceWorker.controller;
+  let switched = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || switched) return;
+    switched = true;
+    if ((location.hash || '').startsWith('#/log/')) toast('Shuttle Stats has been updated', { label: 'Reload', onClick: () => location.reload() });
+    else location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW registration failed', e));
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((reg) => reg.update())
+      .catch((e) => console.warn('SW registration failed', e));
   });
 }

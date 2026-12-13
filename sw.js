@@ -1,6 +1,6 @@
 // Service worker: precache the app shell so Shuttle Stats works fully offline.
 // Bump VERSION whenever any file below changes so installed apps pick up the update.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = `shuttle-stats-${VERSION}`;
 const ASSETS = [
   './',
@@ -35,10 +35,26 @@ const ASSETS = [
   './js/views/progress.js',
   './js/views/summary.js',
   './js/views/work.js',
+  // 3D replay page (the 25 MB pose engine in lab/vendor/mediapipe is cached the first time it's used)
+  './lab/replay.html',
+  './lab/replay.css',
+  './lab/main.js',
+  './lab/replay.js',
+  './lab/calib.js',
+  './lab/tracker.js',
+  './lab/track-core.js',
+  './lab/vendor/three.js',
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache, so a new version never stores stale copies
+  // (GitHub Pages lets browsers reuse files for 10 minutes).
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -57,7 +73,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req)
+      const network = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => {
           if (res.ok && res.type === 'basic') cache.put(req, res.clone());
           return res;

@@ -370,3 +370,4 @@ kbd { display: none; }
 }
 .clip-list button[aria-current='true'] { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 10px; }
 .heat [data-zone-cell] { cursor: pointer; }
+.home-replay { margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; }
