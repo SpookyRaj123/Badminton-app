@@ -48,15 +48,25 @@ Phones usually record MP4 (H.264 or HEVC). Chrome, Safari and Edge play H.264. H
 - **Drill choice.** If most of the points in a shot category are your own errors, you get technique drills. If most are the opponent's winners, you get drills on how to respond.
 - **Attacking shots** are smash, drop, net kill, drive and push. **Defensive shots** are clear, lift, net shot and block. Serves are counted separately.
 
-## Lab: 3D replay from video (prototype)
+## 3D replay from video (beta)
 
-`lab/` is a test bed for the auto-logger. It is not part of the installed app.
+Turn a singles video into a 3D replay of both players. Open it from a match's page ("3D replay") so
+the result is saved with that match, or from **Data → 3D replay from a video** for any video.
 
-- `lab/tracker/`: Python scripts that read a fixed-camera video. They calibrate the court from its lines,
-  track both players, and estimate each player's 3D pose. See [lab/tracker/README.md](lab/tracker/README.md).
-- `lab/replay.html`: opens the tracker's output as a 3D court you can orbit. You can view it from the
-  video's own angle, from behind, from the side or from the top, and play it in sync with the video.
-  It also shows each player's movement heatmap, time by zone and distance covered.
+1. **Mark the court.** Tap a dot on the court diagram, then the same spot on the video. You need at
+   least 4 points spread over both halves. Any visible line crossing works, so side-on footage is
+   fine. A yellow court is drawn over the video so you can check the fit.
+2. **Track.** It finds both players in every sample (5 or 10 a second) and works out their 3D
+   poses. It runs entirely in the browser with MediaPipe Pose, and nothing is uploaded. Expect it to
+   take roughly as long as the video.
+3. **Watch.** You get an orbitable 3D court (video angle, behind, side, top) that plays in sync with
+   the video. Each player gets a movement heatmap, time in each zone and distance covered. On a
+   match, pick which player is you, and the match page shows your numbers.
+
+Works best with a fixed camera (tripod) that sees the whole court. Singles only for now. Replays are
+stored on this device but aren't in the JSON backup; use "Download data" on the replay page to keep one.
+
+`lab/tracker/` holds the original Python prototype of the same pipeline.
 
 ## Run locally
 
@@ -108,6 +118,10 @@ js/video.js             video player, clip ranges, file matching
 js/demo.js              demo data generator
 js/views/*.js           one module per screen
 tests/*.test.js         unit tests
-lab/replay.html         3D replay prototype (three.js, vendored in lab/vendor)
-lab/tracker/            offline video tracker (Python prototype)
+lab/replay.html         3D replay page (main.js controller, replay.js 3D viewer)
+lab/calib.js            court-marking screen
+lab/tracker.js          in-browser player tracking (MediaPipe Pose)
+lab/track-core.js       calibration, camera solve, identity, analysis (pure, tested)
+lab/vendor/             three.js (minimal bundle) and MediaPipe tasks-vision + pose model
+lab/tracker/            original offline tracker (Python prototype)
 ```

@@ -1,5 +1,5 @@
 // Match summary: result, key numbers, momentum per game, heatmap and error breakdown.
-import { getMatch, getRallies, putMatch, deleteMatch } from '../db.js';
+import { getMatch, getRallies, putMatch, deleteMatch, getTrack } from '../db.js';
 import { overview, serveReceive, unforcedByShot, zoneLosses, byLength, clutch, shotMix, momentum, longestRuns, won } from '../stats.js';
 import { tiles, serveReceiveCard, unforcedCard, heatmapCard, lengthCard, clutchCard, shotMixCard } from '../widgets.js';
 import { mountLine } from '../charts.js';
@@ -61,6 +61,13 @@ export async function render(root, matchId) {
         ? [heatmapCard(zoneLosses(rs)), unforcedCard(unforcedByShot(rs)), serveReceiveCard(serveReceive(rs)), lengthCard(byLength(rs)), clutchCard(clutch(rs)), shotMixCard(shotMix(rs))].join('')
         : ''
     }
+    ${
+      match.mode === 'singles'
+        ? `<section class="card" id="replay-card"><h3>3D replay <span class="chip">beta</span></h3>
+      <p class="muted small" data-replay-text>Track both players from ${match.video ? `the match video (${esc(match.video.name)})` : 'a video of this match'}: 3D poses, movement heatmap, time in each zone and distance covered.</p>
+      <a class="btn" data-replay-link href="lab/replay.html?match=${encodeURIComponent(match.id)}">Make 3D replay</a></section>`
+        : ''
+    }
     <section class="card">
       <label class="field"><span>Notes</span><textarea id="notes" maxlength="2000">${esc(match.notes || '')}</textarea></label>
       <button class="btn" id="save-notes">Save notes</button>
@@ -69,6 +76,20 @@ export async function render(root, matchId) {
       <a class="btn" href="#/log/${esc(match.id)}">${match.status === 'complete' ? 'Fix rallies' : 'Resume logging'}</a>
       <button class="btn danger" id="del">Delete match</button>
     </div>`;
+
+  // A saved 3D replay: say so, and show the headline movement numbers.
+  if (match.mode === 'singles')
+    getTrack(match.id)
+      .then((tr) => {
+        const card = $('#replay-card', root);
+        if (!tr || !card) return;
+        $('[data-replay-link]', card).textContent = 'Open 3D replay';
+        const s = tr.data.summary?.[tr.meIndex ?? -1];
+        $('[data-replay-text]', card).textContent = s
+          ? `You covered ${s.distance_m.toLocaleString()} m (${s.m_per_min} m a minute) and stood ${s.avg_depth} m from the net on average.`
+          : 'Tracked from the match video. Open it to see both players in 3D, their heatmaps and distance covered.';
+      })
+      .catch(() => {});
 
   if (mom.length) {
     const box = $('#mom', root);

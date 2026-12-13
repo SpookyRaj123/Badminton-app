@@ -13,7 +13,7 @@ const pct = (v) => Math.round(v * 100) + '%';
 
 // Court (X, Y, Z) → three.js (x right, y up, z toward the viewer). Right-handed both ways.
 const toV = (X, Y, Z = 0) => new THREE.Vector3(X - 3.05, Z, -Y);
-const PLAYER_COLORS = ['#f2c12e', '#e9eef4'];     // match the shirts in the video
+const PLAYER_COLORS = ['#f2c12e', '#e9eef4'];     // files from the Python tracker: the test clip's shirts
 const BONES = [
   [11, 12], [11, 23], [12, 24], [23, 24],          // torso
   [11, 13], [13, 15], [15, 19], [12, 14], [14, 16], [16, 20], // arms to the index finger
@@ -22,41 +22,37 @@ const BONES = [
 ];
 const ZONE_ROWS = [['front', 0, 1.98], ['mid', 1.98, 4.6], ['back', 4.6, 6.7]];
 
-let data, frames, dt, duration;
-const state = { t: 0, playing: false, speed: 1, last: 0, video: null };
-
-// ---------------------------------------------------------------- loading
+let data, frames, dt, duration, colors, t0;
+const DEFAULT_COLORS = PLAYER_COLORS;
+const state = { t: 0, playing: false, speed: 1, last: 0, video: null, view: 'camera' };
 initTooltips();
-$('#pickData').addEventListener('change', async (e) => {
-  const f = e.target.files[0];
-  if (f) load(JSON.parse(await f.text()));
-});
-$('#pickVideo').addEventListener('change', (e) => {
-  const f = e.target.files[0];
-  if (!f) return;
-  const v = $('#video');
-  if (v.src) URL.revokeObjectURL(v.src);
-  v.src = URL.createObjectURL(f);
-  v.hidden = false;
-  state.video = v;
-  v.currentTime = state.t;
-});
-const param = new URLSearchParams(location.search).get('data');
-if (param) fetch(param).then((r) => r.json()).then(load);
 
-function load(d) {
+/** Show a replay (the tracker's output) in #app. Safe to call again with new data. */
+export function showReplay(d) {
   data = d;
   dt = d.dt;
+  colors = d.colours || DEFAULT_COLORS;
   frames = smooth(d.frames);
   duration = frames[frames.length - 1].t;
-  $('#intro').hidden = true;
+  t0 = frames[0].t; // a replay can cover just part of a video
   $('#app').hidden = false;
+  $('#seek').min = t0;
   $('#seek').max = duration;
+  setPlaying(false);
   drawStrip();
   renderSide();
   initScene();
   setView('camera');
   seek(firstViewTime());
+}
+/** Play a video file in sync with the replay (picture-in-picture over the 3D view). */
+export function attachVideo(file) {
+  const v = $('#video');
+  if (v.src) URL.revokeObjectURL(v.src);
+  v.src = URL.createObjectURL(file);
+  v.hidden = false;
+  state.video = v;
+  v.currentTime = state.t;
 }
 const firstViewTime = () => (frames.find((f) => f.view && f.p[0] && f.p[1]) || frames[0]).t;
 
@@ -107,7 +103,14 @@ function sampleAt(t) {
 // ---------------------------------------------------------------- scene
 let renderer, scene, camera, controls, players, resizeObs;
 function initScene() {
-  if (renderer) return;
+  if (renderer) {
+    for (const P of players) {
+      scene.remove(P.g, P.pawn, P.ring, P.trail);
+      P.label.remove();
+    }
+    players = [0, 1].map((pid) => buildPlayer(colors[pid], data.players[pid]));
+    return;
+  }
   const canvas = $('#three');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -134,7 +137,7 @@ function initScene() {
   scene.add(sun);
 
   buildCourt();
-  players = [0, 1].map((pid) => buildPlayer(PLAYER_COLORS[pid], data.players[pid]));
+  players = [0, 1].map((pid) => buildPlayer(colors[pid], data.players[pid]));
 
   resizeObs = new ResizeObserver(resize);
   resizeObs.observe($('#viewport'));
@@ -339,7 +342,7 @@ $$('.views button').forEach((b) => b.addEventListener('click', () => setView(b.d
 
 // ---------------------------------------------------------------- playback
 function seek(t) {
-  state.t = Math.max(0, Math.min(duration, t));
+  state.t = Math.max(t0, Math.min(duration, t));
   if (state.video && Math.abs(state.video.currentTime - state.t) > 0.05) state.video.currentTime = state.t;
 }
 function setPlaying(on) {
@@ -363,7 +366,7 @@ $$('.speed button').forEach((b) =>
 );
 $('#video').addEventListener('click', (e) => e.currentTarget.classList.toggle('big'));
 document.addEventListener('keydown', (e) => {
-  if (!data || e.target.closest('input[type=file]')) return;
+  if (!data || $('#app').hidden || e.target.closest('input, textarea, select, button')) return;
   const k = e.key;
   if (k === ' ') setPlaying(!state.playing);
   else if (k === 'ArrowRight') seek(state.t + 5);
@@ -400,7 +403,8 @@ function drawStrip() {
   const svg = $('#strip');
   svg.setAttribute('viewBox', `0 0 1000 8`);
   let html = `<rect width="1000" height="8" fill="var(--surface-3)"/>`;
-  for (const [a, b] of data.shots) html += `<rect x="${(a / duration) * 1000}" width="${Math.max(1, ((b - a) / duration) * 1000)}" height="8" fill="var(--text-2)" opacity="0.55"/>`;
+  const span = Math.max(0.1, duration - t0);
+  for (const [a, b] of data.shots) html += `<rect x="${((a - t0) / span) * 1000}" width="${Math.max(1, ((b - a) / span) * 1000)}" height="8" fill="var(--text-2)" opacity="0.55"/>`;
   svg.innerHTML = html;
 }
 
@@ -434,7 +438,7 @@ function heatSVG(s, pid) {
   );
   return `<svg viewBox="${vb}" role="img" aria-label="${esc(s.name)} movement heatmap, net at the top">
     <rect x="${mx(0)}" y="${my(0)}" width="${MAP_W * SC}" height="${MAP_D * SC}" fill="var(--court)"/>${cells}${courtLines()}
-    <circle class="now" data-pid="${pid}" r="6" fill="${PLAYER_COLORS[pid]}" stroke="#0b0b0b" stroke-width="2" visibility="hidden"/></svg>`;
+    <circle class="now" data-pid="${pid}" r="6" fill="${colors[pid]}" stroke="#0b0b0b" stroke-width="2" visibility="hidden"/></svg>`;
 }
 function zoneSVG(s) {
   // The app's six zones, coloured by share of time.
@@ -459,7 +463,7 @@ function renderSide() {
     data.summary
       .map(
         (s, pid) => `<div class="card">
-      <h2><span class="swatch" style="background:${PLAYER_COLORS[pid]}"></span>${esc(s.name)}</h2>
+      <h2>${data.thumbs?.[pid] ? `<img class="thumb" src="${esc(data.thumbs[pid])}" alt="">` : ''}<span class="swatch" style="background:${colors[pid]}"></span>${esc(s.name)}</h2>
       <div class="pstats">
         <div><b>${s.distance_m.toLocaleString()} m</b><span>covered</span></div>
         <div><b>${s.m_per_min}</b><span>m per min</span></div>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>3D replay · Shuttle Stats lab</title>
+  <title>3D replay · Shuttle Stats</title>
   <meta name="theme-color" content="#0b0b0b">
   <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../css/styles.css">
@@ -17,18 +17,28 @@
 </head>
 <body class="lab">
   <header class="lab-head">
-    <a class="back-btn" href="../index.html">← App</a>
-    <h1>3D replay <span class="chip">lab prototype</span></h1>
-    <div class="lab-open">
-      <label class="btn">Open tracking data<input type="file" id="pickData" accept=".json,application/json" hidden></label>
+    <a class="back-btn" id="back" href="../index.html">← App</a>
+    <h1>3D replay <span class="chip">beta</span></h1>
+    <div class="lab-open" id="actions" hidden>
       <label class="btn">Add video<input type="file" id="pickVideo" accept="video/*" hidden></label>
+      <button class="btn" type="button" id="retrack" hidden>Track again</button>
+      <button class="btn" type="button" id="download">Download data</button>
     </div>
   </header>
+  <p class="muted match-line" id="matchLine" hidden></p>
 
-  <div id="intro" class="card intro">
-    <p><strong>Open a tracking file</strong> made by the video tracker (<code>lab/tracker</code>). Add the same video to watch it side by side, in sync.</p>
-    <p class="muted">Nothing is uploaded: files stay in this browser tab.</p>
-  </div>
+  <section id="start" class="card intro" hidden></section>
+  <section id="calib" class="card" hidden></section>
+  <section id="setup" class="card setup" hidden></section>
+  <section id="progress" class="card" hidden>
+    <h2>Tracking…</h2>
+    <progress id="bar" max="1" value="0"></progress>
+    <p class="muted" id="progText" aria-live="polite">Loading the pose model…</p>
+    <canvas id="preview" class="preview" aria-label="Current frame with the players found"></canvas>
+    <p class="muted small">Keep this tab open and on screen; tracking pauses in the background. Nothing leaves this device.</p>
+    <button class="btn" type="button" id="cancel">Cancel</button>
+  </section>
+  <section id="who" class="card" hidden></section>
 
   <div id="app" class="lab-grid" hidden>
     <section class="stage">
@@ -61,7 +71,8 @@
     </section>
     <aside class="side" id="side"></aside>
   </div>
+  <video id="srcVideo" playsinline muted hidden></video>
   <div id="tooltip" role="tooltip" hidden></div>
-  <script type="module" src="replay.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 </html>

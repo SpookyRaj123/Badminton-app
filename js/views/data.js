@@ -12,7 +12,7 @@ export async function render(root) {
     <h1>Data</h1>
     <section class="card stack">
       <h3>Backup</h3>
-      <p class="muted small">${matches.length} matches · ${rallies.length} rallies, stored only on this device. Export a backup now and then.</p>
+      <p class="muted small">${matches.length} matches · ${rallies.length} rallies, stored only on this device. Export a backup now and then. (3D replays aren't included: download them from the replay page.)</p>
       <button class="btn block" id="exp-json">Export all data (JSON)</button>
       <button class="btn block" id="exp-csv">Export rallies (CSV)</button>
     </section>
@@ -26,6 +26,11 @@ export async function render(root) {
       <label class="btn block" style="position:relative">Choose backup file…
         <input type="file" id="imp" accept="application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer">
       </label>
+    </section>
+    <section class="card stack">
+      <h3>3D replay from a video <span class="chip">beta</span></h3>
+      <p class="muted small">Turn a singles video into a 3D replay of both players, with movement heatmaps and distance covered. For a logged match, open it from the match's page so the result is saved with it.</p>
+      <a class="btn block" href="lab/replay.html">Open 3D replay</a>
     </section>
     <section class="card stack">
       <h3>Appearance</h3>

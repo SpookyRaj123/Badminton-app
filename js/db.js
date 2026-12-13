@@ -1,7 +1,8 @@
-// IndexedDB persistence. Two stores: matches and rallies (indexed by matchId).
+// IndexedDB persistence. Stores: matches, rallies (indexed by matchId), and tracks (3D video tracking,
+// one per match, keyed by matchId; large, so it is left out of JSON backups).
 
 const DB_NAME = 'shuttle-stats';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let dbPromise = null;
 
 export function uid() {
@@ -23,8 +24,17 @@ function open() {
         const r = db.createObjectStore('rallies', { keyPath: 'id' });
         r.createIndex('matchId', 'matchId');
       }
+      if (!db.objectStoreNames.contains('tracks')) db.createObjectStore('tracks', { keyPath: 'matchId' });
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // Another tab (or the 3D replay page) is upgrading the database: let it, and reopen next time.
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
   return dbPromise;
@@ -66,8 +76,9 @@ export async function putMatch(match) {
 }
 export async function deleteMatch(id) {
   const db = await open();
-  const tx = db.transaction(['matches', 'rallies'], 'readwrite');
+  const tx = db.transaction(['matches', 'rallies', 'tracks'], 'readwrite');
   tx.objectStore('matches').delete(id);
+  tx.objectStore('tracks').delete(id);
   const idx = tx.objectStore('rallies').index('matchId');
   const keys = await result(idx.getAllKeys(id));
   keys.forEach((k) => tx.objectStore('rallies').delete(k));
@@ -103,9 +114,10 @@ export async function getAll() {
 }
 export async function clearAll() {
   const db = await open();
-  const tx = db.transaction(['matches', 'rallies'], 'readwrite');
+  const tx = db.transaction(['matches', 'rallies', 'tracks'], 'readwrite');
   tx.objectStore('matches').clear();
   tx.objectStore('rallies').clear();
+  tx.objectStore('tracks').clear();
   await done(tx);
 }
 export async function bulkPut({ matches = [], rallies = [] }) {
@@ -113,6 +125,22 @@ export async function bulkPut({ matches = [], rallies = [] }) {
   const tx = db.transaction(['matches', 'rallies'], 'readwrite');
   matches.forEach((m) => tx.objectStore('matches').put(m));
   rallies.forEach((r) => tx.objectStore('rallies').put(r));
+  await done(tx);
+}
+
+// ---- 3D tracking (one per match) ----
+export async function getTrack(matchId) {
+  const { os } = await store('tracks');
+  return result(os.get(matchId));
+}
+export async function putTrack(track) {
+  const { tx, os } = await store('tracks', 'readwrite');
+  os.put({ ...track, updatedAt: new Date().toISOString() });
+  await done(tx);
+}
+export async function deleteTrack(matchId) {
+  const { tx, os } = await store('tracks', 'readwrite');
+  os.delete(matchId);
   await done(tx);
 }
 

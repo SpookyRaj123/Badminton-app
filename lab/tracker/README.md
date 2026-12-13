@@ -3,7 +3,10 @@
 Offline Python scripts that turn a badminton video filmed from a **fixed camera** into a tracking
 file for the [3D replay page](../replay.html): both players' floor positions, 3D joints and the camera.
 
-Nothing here runs in the app yet. It is the test bed for the auto-logger.
+This was the prototype. The app now does the same thing in the browser (`lab/tracker.js` and
+`lab/track-core.js`), with a few fixes these scripts lack: it rejects pose feet above the horizon or
+far from the player, and it assigns players near the net using where they were a moment ago. Use
+these scripts for experiments.
 
 ## Setup
 
