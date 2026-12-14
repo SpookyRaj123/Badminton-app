@@ -70,7 +70,10 @@ counts are approximate: the shuttle is a speck only a few pixels across, so fast
 a busy background are often missed. 1080p at 60 fps, filmed from behind the baseline, helps a lot.
 With the shuttle on, tracking runs no faster than the video plays (`lab/shuttle-core.js`).
 
-Works best with a fixed camera (tripod) that sees the whole court. Singles only for now. Replays are
+Works best with a fixed camera (tripod) that sees the whole court. Singles only for now.
+iPhone videos are usually HEVC, which Chrome on Windows and Linux often can't show (it plays the
+sound only). The page says so; use Safari, convert the video to MP4 (H.264), or film with
+Settings → Camera → Formats → Most Compatible. Replays are
 stored on this device but aren't in the JSON backup; use "Download data" on the replay page to keep one.
 
 `lab/tracker/` holds the original Python prototype of the same pipeline.

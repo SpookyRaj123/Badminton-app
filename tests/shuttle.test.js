@@ -100,3 +100,33 @@ test('analyseShuttle: rallies, shots and who hit them', () => {
 test('analyseShuttle copes with nothing to go on', () => {
   assert.equal(analyseShuttle({ times: [], cands: [] }, { records: [], frames: [], width: 854 }), null);
 });
+
+// a high lift filmed in HD: 50 frames, slowed by air drag (not a cubic in time)
+const lift = (k0, n = 50) =>
+  Array.from({ length: n }, (_, i) => {
+    const u = i / 10;
+    return [k0 + i, 150 + 520 * (1 - Math.exp(-u / 1.6)), 420 - 260 * (1 - Math.exp(-u / 0.9)) + 55 * u];
+  });
+
+test('linkFlights keeps a long lift slowed by air drag as one flight', () => {
+  const C = Array.from({ length: 80 }, () => []);
+  for (const [k, x, y] of lift(10)) C[k].push([x, y, 0]);
+  const flights = linkFlights(C);
+  assert.equal(flights.length, 1);
+  assert.ok(flights[0].length >= 48, `only ${flights[0].length} of 50 points`);
+});
+
+test('analyseShuttle ignores specks on other people (a coach, a passer-by)', () => {
+  const det = { times: [], cands: [] };
+  const path = new Map(lift(30).map(([k, x, y]) => [k, [x, y]]));
+  for (let k = 0; k < 120; k++) {
+    det.times.push(k / 30);
+    det.cands.push(path.has(k) ? [[...path.get(k), 4]] : []);
+  }
+  const rec = (others) =>
+    Array.from({ length: 41 }, (_, i) => ({ t: i / 10, view: true, near: { box: [60, 300, 40, 120] }, far: { box: [700, 280, 30, 80] }, ...(others ? { others } : {}) }));
+  const frames = Array.from({ length: 41 }, (_, i) => ({ t: i / 10, view: true, p: [{ half: 'near' }, { half: 'far' }] }));
+  assert.equal(analyseShuttle(det, { records: rec(null), frames, width: 854 }).flights.length, 1);
+  // the same path, but it is someone walking past
+  assert.equal(analyseShuttle(det, { records: rec([[100, 100, 650, 400]]), frames, width: 854 }).flights.length, 0);
+});

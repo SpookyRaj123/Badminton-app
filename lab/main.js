@@ -5,7 +5,7 @@
 import { showReplay, attachVideo } from './replay.js';
 import { markCourt } from './calib.js';
 import { getMatch, getTrack, putTrack } from '../js/db.js';
-import { fileMeta, sameFile, fmtTime } from '../js/video.js';
+import { fileMeta, sameFile, fmtTime, NO_PICTURE } from '../js/video.js';
 import { esc, fmtDate, opponentText } from '../js/ui.js';
 
 const $ = (s) => document.querySelector(s);
@@ -77,7 +77,7 @@ async function useVideo(file) {
   if (v.src) URL.revokeObjectURL(v.src);
   v.src = URL.createObjectURL(file);
   await new Promise((resolve, reject) => {
-    v.onloadedmetadata = resolve;
+    v.onloadedmetadata = () => (v.videoWidth ? resolve() : reject(new Error(NO_PICTURE)));
     v.onerror = () => reject(new Error('This browser cannot play that video.'));
   }).catch((e) => {
     alert(e.message);

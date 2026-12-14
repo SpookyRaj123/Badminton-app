@@ -1,7 +1,11 @@
 // Video support: a player with frame stepping, speed and clip playback, plus pure helpers.
 // The video file never leaves the device and is not stored in IndexedDB (match videos are
 // often several GB). We remember name/size so the same file can be re-selected later.
-import { esc } from './ui.js';
+import { esc, toast } from './ui.js';
+
+/** Shown when a browser decodes a video's sound but not its picture (typically iPhone HEVC in Chrome). */
+export const NO_PICTURE =
+  "This browser can play this video's sound but not its picture. iPhone videos are usually HEVC: open Shuttle Stats in Safari, convert the video to MP4 (H.264), or set Settings → Camera → Formats → Most Compatible before filming.";
 
 const FRAME = 1 / 30; // approximate frame step; phone videos are usually 30 or 60 fps
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2];
@@ -133,6 +137,7 @@ export function mountPlayer(el, file, { startAt = 0, extraTools = '' } = {}) {
   };
 
   video.addEventListener('loadedmetadata', () => {
+    if (!video.videoWidth) toast(NO_PICTURE);
     if (startAt > 0 && startAt < video.duration) api.seek(startAt);
     showTime();
   });

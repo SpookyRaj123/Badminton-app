@@ -182,12 +182,9 @@ export function linkFlights(C) {
   return final.sort((a, b) => a[0][0] - b[0][0]).map((tr) => tr.map(([k, x, y]) => [k, x, y]));
 }
 
-/** A shuttle flight is a smooth curve in time: low residual against a cubic (quadratic if short). */
+/** A shuttle flight is a smooth curve in time: every point close to a cubic through its neighbours. */
 function smoothFlight(tr) {
-  const ks = tr.map((p) => p[0]);
-  const deg = tr.length >= 8 ? 3 : 2;
-  const res = [1, 2].map((j) => residuals(ks, tr.map((p) => p[j]), deg));
-  const r = res[0].map((v, i) => hyp(v, res[1][i]));
+  const r = localResiduals(tr);
   const sorted = [...r].sort((a, b) => a - b);
   const n = sorted.length;
   const median = n % 2 ? sorted[n >> 1] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
@@ -195,6 +192,36 @@ function smoothFlight(tr) {
   if (hyp(tr[n - 1][1] - tr[0][1], tr[n - 1][2] - tr[0][2]) <= 25) return false; // it must actually travel
   const inside = tr.reduce((s, p) => s + (p[3] ? 1 : 0), 0);
   return inside < 0.5 * n; // mostly inside a player's outline = a racket or arm swinging
+}
+
+/**
+ * Distance of each point from a smooth curve through its neighbours. Short flights: one cubic
+ * (quadratic under 8 points). Long ones (a high lift in HD video can be 40+ frames): cubics over
+ * overlapping 12-point windows, because a long flight slowed by air drag is not one cubic. Each
+ * point takes the window it sits most centrally in.
+ */
+const WIN = 12;
+function localResiduals(tr) {
+  const n = tr.length;
+  const fit = (a, b) => {
+    const part = tr.slice(a, b), ks = part.map((p) => p[0]), deg = part.length >= 8 ? 3 : 2;
+    const res = [1, 2].map((j) => residuals(ks, part.map((p) => p[j]), deg));
+    return res[0].map((v, i) => hyp(v, res[1][i]));
+  };
+  if (n <= WIN) return fit(0, n);
+  const r = new Array(n).fill(Infinity), centrality = new Array(n).fill(-1);
+  const starts = [];
+  for (let a = 0; a + WIN < n; a += WIN / 2) starts.push(a);
+  starts.push(n - WIN);
+  for (const a of starts)
+    fit(a, a + WIN).forEach((v, i) => {
+      const c = Math.min(i, WIN - 1 - i);
+      if (c > centrality[a + i]) {
+        centrality[a + i] = c;
+        r[a + i] = v;
+      }
+    });
+  return r;
 }
 
 /** Least-squares polynomial fit residuals (x centred and scaled for a well-conditioned solve). */
@@ -253,7 +280,7 @@ function nearestIndex(list, t) {
 /**
  * Detections → flights, rallies and shots.
  *   det: { times: number[], cands: [[x, y, area], …][] } — every frame that was looked at, video pixels
- *   records: the player tracker's samples ({ t, view, near?: { box }, far?: { box } })
+ *   records: the player tracker's samples ({ t, view, near?: { box }, far?: { box }, others?: box[] })
  *   frames: buildReplay's frames (index-aligned with records), to turn near/far into player 0/1
  *   width: the video's width in pixels
  *   segments: optional [t0, t1][] stretches with no cut or end change (buildReplay's `shots`)
@@ -285,10 +312,12 @@ export function analyseShuttle(det, { records, frames, width, segments = null })
     const r = records[nearestIndex(records, det.times[i])];
     if (!r.view) continue; // title card, replay or cut
     looked[k] = 1;
-    const boxes = ['near', 'far'].filter((h) => r[h]).map((h) => r[h].box);
+    // the players, and anyone else moving about (a coach, a passer-by): arms and legs are not the shuttle
+    const boxes = ['near', 'far'].filter((h) => r[h]).map((h) => r[h].box).concat(r.others || []);
+    const e = 4 / s; // 4 px at the reference width
     const seen = new Set();
     for (const [x, y] of det.cands[i]) {
-      const inside = boxes.some(([bx, by, bw, bh]) => x >= bx - 4 && x <= bx + bw + 4 && y >= by - 4 && y <= by + bh + 4) ? 1 : 0;
+      const inside = boxes.some(([bx, by, bw, bh]) => x >= bx - e && x <= bx + bw + e && y >= by - e && y <= by + bh + e) ? 1 : 0;
       const p = [x * s, y * s, inside];
       const cell = Math.floor(p[1] / CELL) * cols + Math.floor(p[0] / CELL);
       // players move about in the same spots for long spells, so only specks outside them count here
@@ -392,10 +421,21 @@ export function analyseShuttle(det, { records, frames, width, segments = null })
     // weak runs (little travel, very brief) are noise between two real shots the same way
     const strong = runs.filter((r) => Math.abs(r.d) >= 60 && r.t1 - r.t0 >= 0.2);
     const shots = [];
-    for (const r of strong) {
-      const last = shots[shots.length - 1];
-      if (last && last.dir === r.dir) continue;
-      shots.push(r);
+    const mergeSameWay = () => {
+      for (let j = 1; j < shots.length; j++)
+        if (shots[j].dir === shots[j - 1].dir) {
+          shots[j - 1].d += shots[j].d;
+          shots.splice(j--, 1);
+        }
+    };
+    for (const r of strong) shots.push({ ...r });
+    mergeSameWay();
+    // two shots under 0.3 s apart can't both be real: the one that travelled less is noise
+    for (let i = 1; i < shots.length; i++) {
+      if (shots[i].t0 - shots[i - 1].t0 >= 0.3) continue;
+      shots.splice(Math.abs(shots[i].d) < Math.abs(shots[i - 1].d) ? i : i - 1, 1);
+      mergeSameWay();
+      i = 0;
     }
     return {
       t0: round(t0, 2),

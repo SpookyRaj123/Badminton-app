@@ -209,12 +209,15 @@ export async function trackVideo(video, cal, { start = 0, end = video.duration, 
       if (area < minArea || y1 - y0 + 1 < minH) continue;
       const bottomXs = pix.filter((j) => ((j / sw) | 0) > y1 - 3).map((j) => j % sw).sort((a, b) => a - b);
       const footU = ((bottomXs[bottomXs.length >> 1] + 0.5) / sw) * vw, footV = ((y1 + 1) / sh) * vh;
-      if (!belowHorizon(footU, footV)) continue;
-      const [X, Y] = toCourt(footU, footV);
-      if (!(X >= -1.5 && X <= 7.6 && Y >= -8.2 && Y <= 8.2)) continue; // feet must be on or near the court
-      out.push({ area, court: [X, Y], box: [(x0 / sw) * vw, (y0 / sh) * vh, ((x1 - x0 + 1) / sw) * vw, ((y1 - y0 + 1) / sh) * vh], foot: [footU, footV] });
+      const box = [(x0 / sw) * vw, (y0 / sh) * vh, ((x1 - x0 + 1) / sw) * vw, ((y1 - y0 + 1) / sh) * vh];
+      let court = null;
+      if (belowHorizon(footU, footV)) {
+        const [X, Y] = toCourt(footU, footV);
+        if (X >= -1.5 && X <= 7.6 && Y >= -8.2 && Y <= 8.2) court = [X, Y]; // feet on or near the court
+      }
+      out.push({ area, court, box, foot: [footU, footV] });
     }
-    return out.sort((a, b) => b.area - a.area).slice(0, 5);
+    return out.sort((a, b) => b.area - a.area);
   }
 
   /**
@@ -335,7 +338,11 @@ export async function trackVideo(video, cal, { start = 0, end = video.duration, 
       morph(fg, fg, 1, 1, true);
       morph(fg, fg, closeX, closeY, true); // close: join a body split by shirt/shorts edges
       morph(fg, fg, closeX, closeY, false);
-      const found = assign(blobs(), t);
+      const all = blobs();
+      const found = assign(all.filter((b) => b.court).slice(0, 5), t);
+      // anyone else moving about (off court, or a third person): the shuttle finder ignores specks there
+      const others = all.filter((b) => b !== found.near && b !== found.far).slice(0, 4);
+      if (others.length) rec.others = others.map((b) => b.box.map(Math.round));
       const crops = {};
       for (const half of ['near', 'far'])
         if (found[half]) {
