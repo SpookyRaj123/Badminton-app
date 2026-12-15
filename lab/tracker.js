@@ -1,10 +1,11 @@
 // In-browser video tracker: the same pipeline as lab/tracker/*.py, running locally.
 //   1. background = per-pixel median of frames spread over the video (fixed camera)
-//   2. each sample: the biggest moving blob on each half of the court
-//   3. MediaPipe Pose on a crop around each blob → feet (for the floor position) and 3D joints
+//   2. each sample: a person detector (EfficientDet-Lite0) finds the people standing on the court;
+//      moving blobs fill in when it misses someone. Then the best candidate on each half.
+//   3. MediaPipe Pose on a crop around each candidate → feet (for the floor position) and 3D joints
 //   4. track-core.buildReplay → identity, own-half positions, heatmaps, 3D skeletons
 //   5. meanwhile every frame goes to the shuttle detector (shuttle-core.js) → flights, rallies, shots
-import { FilesetResolver, PoseLandmarker } from './vendor/mediapipe/vision_bundle.mjs';
+import { FilesetResolver, ObjectDetector, PoseLandmarker } from './vendor/mediapipe/vision_bundle.mjs';
 import { applyH, buildReplay } from './track-core.js';
 import { grayBlur, detectSpecks, analyseShuttle } from './shuttle-core.js';
 
@@ -16,13 +17,32 @@ const FULL_MAX = 1280; // pose crops come from a frame at most this wide
 const SHUTTLE_W = 960; // working width for the shuttle (it is only a few pixels across)
 
 let modelsPromise = null;
-/** Two pose models (one per half, so each keeps its own tracking state). GPU if possible, else CPU. */
+/**
+ * Two pose models (one per half, so each keeps its own tracking state), GPU if possible, else CPU,
+ * plus the person detector. The detector is a help, not a must: without it the tracker uses moving blobs only.
+ */
 export function loadModels() {
   modelsPromise ||= (async () => {
     const fileset = await FilesetResolver.forVisionTasks(BASE + 'wasm');
     const res = await fetch(BASE + 'pose_landmarker_full.task');
     if (!res.ok) throw new Error('Could not load the pose model');
     const buf = new Uint8Array(await res.arrayBuffer());
+    let people = null;
+    try {
+      const r = await fetch(BASE + 'efficientdet_lite0.tflite');
+      if (!r.ok) throw new Error(r.status);
+      const model = new Uint8Array(await r.arrayBuffer());
+      // CPU: this quantised model is quick there (~25 ms a frame) and it leaves the GPU to the pose models
+      people = await ObjectDetector.createFromOptions(fileset, {
+        baseOptions: { modelAssetBuffer: model, delegate: 'CPU' },
+        runningMode: 'VIDEO',
+        categoryAllowlist: ['person'],
+        scoreThreshold: 0.3,
+        maxResults: 10,
+      });
+    } catch (e) {
+      console.warn('Person detector unavailable, using motion only', e);
+    }
     const make = (delegate) =>
       PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetBuffer: buf.slice(), delegate },
@@ -34,7 +54,7 @@ export function loadModels() {
       });
     for (const delegate of ['GPU', 'CPU']) {
       try {
-        return { near: await make(delegate), far: await make(delegate), delegate };
+        return { near: await make(delegate), far: await make(delegate), people, delegate };
       } catch (e) {
         if (delegate === 'CPU') throw e;
       }
@@ -178,6 +198,44 @@ export async function trackVideo(video, cal, { start = 0, end = video.duration, 
       }
   }
 
+  /**
+   * People the detector sees standing on the court itself (with a little margin for lunges), so the
+   * umpire, line judges and the crowd never count. A person need not move: a feeder standing still
+   * is absorbed into the median background and has no blob.
+   */
+  let peopleTs = -1;
+  function people(t) {
+    if (!models.people) return [];
+    peopleTs = Math.max(peopleTs + 1, Math.round(t * 1000));
+    let res;
+    try {
+      res = models.people.detectForVideo(full, peopleTs);
+    } catch (e) {
+      console.warn('Person detector failed, using motion only', e);
+      models.people = null;
+      return [];
+    }
+    const out = [];
+    for (const d of res.detections || []) {
+      const bb = d.boundingBox;
+      const box = [bb.originX / fScale, bb.originY / fScale, bb.width / fScale, bb.height / fScale];
+      if (box[3] < 0.04 * vh) continue;
+      const foot = [box[0] + box[2] / 2, box[1] + box[3]];
+      if (!belowHorizon(foot[0], foot[1])) continue;
+      const [X, Y] = toCourt(foot[0], foot[1]);
+      if (X < -0.7 || X > 6.8 || Math.abs(Y) > 7.5) continue;
+      // in the same units as a blob's area (pixels of the small frame; a blob fills about half its box)
+      const area = (0.5 * box[2] * box[3] * sw * sw) / (vw * vw);
+      out.push({ area, court: [X, Y], box, foot, person: true });
+    }
+    return out;
+  }
+  // does a moving blob belong to this person? (its middle is inside the person's box)
+  const within = (b, p) => {
+    const cx = b.box[0] + b.box[2] / 2, cy = b.box[1] + b.box[3] / 2;
+    return cx >= p.box[0] && cx <= p.box[0] + p.box[2] && cy >= p.box[1] && cy <= p.box[1] + p.box[3];
+  };
+
   function blobs() {
     labels.fill(0);
     const out = [];
@@ -234,6 +292,12 @@ export async function trackVideo(video, cal, { start = 0, end = video.duration, 
       if (!ok) return -Infinity;
       let s = 1 + b.area / maxA; // any plausible blob beats none, unless it jumped implausibly far
       const prev = last[half];
+      if (b.person && !b.moving) {
+        // Someone standing still: a feeder waiting, or an official in a chair by the net. Only take them
+        // where this player just was, or when there is no recent position to go by.
+        if (prev && t - prev.t < 1 && Math.hypot(b.court[0] - prev.xy[0], b.court[1] - prev.xy[1]) > 1) return -Infinity;
+        s -= 0.3;
+      }
       // history only ranks candidates (capped penalty): it never throws a player away
       if (prev && t - prev.t < 1) s -= 0.6 * Math.min(1.5, Math.hypot(b.court[0] - prev.xy[0], b.court[1] - prev.xy[1]));
       else if ((half === 'near') !== (b.court[1] >= 0)) s -= 1; // no history: trust the net line
@@ -302,7 +366,7 @@ export async function trackVideo(video, cal, { start = 0, end = video.duration, 
       if (w) rec[half + '_world'] = w.map((p) => [round(p.x, 3), round(p.y, 3), round(p.z, 3)]);
     }
     const court = toCourt(feet[0], feet[1]);
-    rec[half] = { px: [round(feet[0], 1), round(feet[1], 1)], court: [round(court[0], 2), round(court[1], 2)], box: blob.box.map(Math.round), src, shirt };
+    rec[half] = { px: [round(feet[0], 1), round(feet[1], 1)], court: [round(court[0], 2), round(court[1], 2)], box: (blob.motion || blob).box.map(Math.round), src, shirt };
     return src === 'pose' ? [x0, y0, x1, y1] : null;
   }
 
@@ -339,9 +403,28 @@ export async function trackVideo(video, cal, { start = 0, end = video.duration, 
       morph(fg, fg, closeX, closeY, true); // close: join a body split by shirt/shorts edges
       morph(fg, fg, closeX, closeY, false);
       const all = blobs();
-      const found = assign(all.filter((b) => b.court).slice(0, 5), t);
-      // anyone else moving about (off court, or a third person): the shuttle finder ignores specks there
-      const others = all.filter((b) => b !== found.near && b !== found.far).slice(0, 4);
+      const ppl = people(t);
+      for (const p of ppl) {
+        // the box grows to take in this person's motion (a racket arm reaching out of the box), so the
+        // pose crop holds all of them
+        const mine = all.filter((b) => within(b, p));
+        p.moving = mine.length > 0;
+        p.motion = mine[0]; // their biggest moving blob: what the shuttle finder masks out (tuned on blobs)
+        // A fast move blurs the legs and the detector's box can stop short of the feet, while a blob can
+        // stop at the ankles: the lower of the two is nearer the floor. Pose (below) refines it.
+        if (p.motion && p.motion.foot[1] > p.foot[1]) p.foot = p.motion.foot;
+        for (const m of mine) {
+          const x0 = Math.min(p.box[0], m.box[0]), y0 = Math.min(p.box[1], m.box[1]);
+          const x1 = Math.max(p.box[0] + p.box[2], m.box[0] + m.box[2]), y1 = Math.max(p.box[1] + p.box[3], m.box[1] + m.box[3]);
+          p.box = [x0, y0, x1 - x0, y1 - y0];
+        }
+      }
+      const loose = all.filter((b) => !ppl.some((p) => within(b, p))); // motion the detector missed
+      const cands = [...ppl, ...loose.filter((b) => b.court)].sort((a, b) => b.area - a.area).slice(0, 6);
+      const found = assign(cands, t);
+      // anyone else moving about (off court, or a third person): the shuttle finder ignores specks there.
+      // Still people are left out on purpose: a seated crowd would hide the shuttle flying past it.
+      const others = [...ppl.filter((p) => p.moving), ...loose].filter((b) => b !== found.near && b !== found.far && !(found.near && within(b, found.near)) && !(found.far && within(b, found.far))).slice(0, 4);
       if (others.length) rec.others = others.map((b) => b.box.map(Math.round));
       const crops = {};
       for (const half of ['near', 'far'])

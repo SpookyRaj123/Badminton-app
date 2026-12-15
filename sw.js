@@ -1,6 +1,6 @@
 // Service worker: precache the app shell so Shuttle Stats works fully offline.
 // Bump VERSION whenever any file below changes so installed apps pick up the update.
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = `shuttle-stats-${VERSION}`;
 const ASSETS = [
   './',
@@ -35,7 +35,7 @@ const ASSETS = [
   './js/views/progress.js',
   './js/views/summary.js',
   './js/views/work.js',
-  // 3D replay page (the 25 MB pose engine in lab/vendor/mediapipe is cached the first time it's used)
+  // 3D replay page (the 30 MB pose and person models in lab/vendor/mediapipe are cached the first time it's used)
   './lab/replay.html',
   './lab/replay.css',
   './lab/main.js',

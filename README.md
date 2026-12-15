@@ -57,8 +57,11 @@ the result is saved with that match, or from **Data → 3D replay from a video**
    least 4 points spread over both halves. Any visible line crossing works, so side-on footage is
    fine. A yellow court is drawn over the video so you can check the fit.
 2. **Track.** It finds both players in every sample (5 or 10 a second) and works out their 3D
-   poses. It runs entirely in the browser with MediaPipe Pose, and nothing is uploaded. Expect it to
-   take roughly as long as the video.
+   poses. A person detector (EfficientDet-Lite0) finds the people standing on the court, so a
+   player who stands still, like a feeder in a drill, is still found, and the umpire and line
+   judges beside the court are ignored. Moving-pixel blobs fill in when it misses someone. MediaPipe
+   Pose then places the feet and joints. It all runs in the browser, and nothing is uploaded. Expect
+   it to take roughly as long as the video.
 3. **Watch.** You get an orbitable 3D court (video angle, behind, side, top) that plays in sync with
    the video. Each player gets a movement heatmap, time in each zone and distance covered. On a
    match, pick which player is you, and the match page shows your numbers.
@@ -130,9 +133,9 @@ js/views/*.js           one module per screen
 tests/*.test.js         unit tests
 lab/replay.html         3D replay page (main.js controller, replay.js 3D viewer)
 lab/calib.js            court-marking screen
-lab/tracker.js          in-browser player tracking (MediaPipe Pose)
+lab/tracker.js          in-browser player tracking (person detector + MediaPipe Pose)
 lab/track-core.js       calibration, camera solve, identity, analysis (pure, tested)
 lab/shuttle-core.js     shuttle specks → flights → rallies and shots (pure, tested)
-lab/vendor/             three.js (minimal bundle) and MediaPipe tasks-vision + pose model
+lab/vendor/             three.js (minimal bundle), MediaPipe tasks-vision, pose and person models
 lab/tracker/            original offline tracker (Python prototype)
 ```
